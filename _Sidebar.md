@@ -5,7 +5,7 @@
       * [Create a Cluster](./Kubernetes#create-a-kubernetes-cluster)
       * [Deployments & Pods](https://github.com/gildas/helloworld/wiki/Kubernetes#deployments--pods)
       * [Services](https://github.com/gildas/helloworld/wiki/Kubernetes#services)
-      * [Scaling](ahttps://github.com/gildas/helloworld/wiki/Kubernetes#scaling)
+      * [Scaling](https://github.com/gildas/helloworld/wiki/Kubernetes#scaling)
       * [Upgrading](https://github.com/gildas/helloworld/wiki/Kubernetes#upgrading)
       * [Graduate to YAML](https://github.com/gildas/helloworld/wiki/Kubernetes#graduate-to-yaml)
     * [Having More Fun!](https://github.com/gildas/helloworld/wiki/Kubernetes#having-way-too-much-fun-with-kubernetes)
