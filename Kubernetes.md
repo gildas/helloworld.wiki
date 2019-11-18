@@ -67,7 +67,7 @@ kubectl create deployment helloworld --image=gildas/helloworld:1.0.0
 ```
 
 A `Deployment` is like a manager that will ensure its team members are doing fine and work normally. In this case, a team member is a `Pod`.  
-A `Deployment` is actually handled by a `ReplicaSet` will be like the team leader that ensures its team does the proper work. IN other words, it maintain the number of `Pod`s for the `Deployment` within certain specifications.  
+A `Deployment` is actually handled by a `ReplicaSet` will be like the team leader that ensures its team does the proper work. In other words, it maintain the number of `Pod`s for the `Deployment` within certain specifications.  
 A `Pod` is a group of running `Containers` that can be seen as a single *host*. Most of the time `Pod`s contain only one container. You can have more: one container to run the task, one to collect logs and send them to a log collector.  
 
 Now, if the `Pod` happens to crash, die, etc, the `Deployment` will create another identical `Pod`:
@@ -152,7 +152,7 @@ Note: I was not able to generate enough traffic in my test...
 
 Now that we are successful, we started to get some feedback that our webpage is not really appealing... Time to upgrade!
 
-Let's pretend the developers wen back to their compilers and got us something a lot nicer... we received version 3.0.0
+Let's pretend the developers went back to their compilers and got us something a lot nicer... we received version 3.0.0
 
 We need to deploy that new version without disrupting the existing service.
 
@@ -316,7 +316,7 @@ helm delete lazy-baboon --purge
 
 ## Prometheus
 
-Prometheus has become other the years the de facto standard for monitoring in the Kubernetes world. It is in fact part of the [Cloud Native Computing Foundation (CNCF)](https://www.cncf.io/). Like Kubernetes, etc.
+Prometheus has become over the years the de facto standard for monitoring in the Kubernetes world. It is in fact part of the [Cloud Native Computing Foundation (CNCF)](https://www.cncf.io/). Like Kubernetes, etc.
 
 Prometheus is a monitoring and alerting platform. It's an open-source project and was written initially by SoundCloud (a Music Streaming provider).
 
@@ -343,7 +343,7 @@ There might be some warnings, but generally it runs within a minute or two. Reme
 watch -n 1 kubectl get -n monitoring pods,deployments,services
 ```
 
-Just after installing, most of the data is empty. You can get something wby generating some traffic to your HelloWorkd app:
+Just after installing, most of the data is empty. You can get something by generating some traffic to your HelloWorkd app:
 ```console
 kubectl run --rm -it --generator run-pod/v1 --image busybox load-generator /bin/sh -- -c \
   "while true; do wget -q -O- http://helloworld.default.svc.cluster.local > /dev/null; done"
