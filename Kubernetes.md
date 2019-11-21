@@ -269,21 +269,9 @@ sudo snap install helm
 
 If you are still at *Stone Age* and download your software from webpages, just go to: https://github.com/kubernetes/helm/releases
 
-### Deploy Helm
+Helm 3.0 was released on Nov 13th and is a vast improvement over 2.x. The biggest change is the removal of the in-cluster service. That means, there is no need to "deploy" Helm in your cluster anymore.
 
-Since most of the modern implementations of Kubernetes implement [Role Based Access Control](https://kubernetes.io/docs/reference/access-authn-authz/rbac/), you should first add the proper roles and accounts to your Kubernetes cluster:  
-```console
-kubectl create serviceaccount --namespace kube-system tiller
-kubectl create clusterrolebinding tiller-cluster-rule \
-  --clusterrole=cluster-admin \
-  --serviceaccount=kube-system:tiller
-```
-
-Then you can deploy Helm:
-```console
-helm init --service-account tiller --node-selectors "beta.kubernetes.io/os=linux"
-kubectl rollout status deployment --namespace kube-system tiller-deploy
-```
+For those in the know, who have used Helm 2.0 series, I strongly encourage you to read the [FAQ](https://helm.sh/docs/faq/) as things are simpler but also different with Helm 3.0.
 
 ### Deploy with Helm
 
@@ -311,7 +299,7 @@ helm upgrade lazy-baboon chart/helloworld
 
 Once we are done:
 ```console
-helm delete lazy-baboon --purge
+helm uninstall lazy-baboon
 ```
 
 ## Prometheus
@@ -398,7 +386,7 @@ Final. final notes on Prometheus...
 
 Uninstall the Chart and the CustomResourceDefinitions:  
 ```console
-helm delete prometheus-operator --purge
+helm uninstall prometheus-operator
 kubectl delete crd prometheuses.monitoring.coreos.com
 kubectl delete crd prometheusrules.monitoring.coreos.com
 kubectl delete crd servicemonitors.monitoring.coreos.com
@@ -568,9 +556,9 @@ A lot was done for you *automagically*!
 ### Cleaning
 
 ```console
-helm delete $RELEASE
-helm delete --purge istio
-helm delete --purge istio-init
+helm uninstall $RELEASE
+helm uninstall istio
+helm uninstall istio-init
 kubectl delete secrets -n istio-system --all
 kubectl delete namespace istio-system
 kubectl delete virtualservices --all
