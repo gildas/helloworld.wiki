@@ -285,10 +285,10 @@ kubectl delete deployment helloworld
 
 Then (from https://github.com/gildas/helloworld), we will install the Helm Chart:  
 ```console
-helm install chart/helloworld
+helm install chart/helloworld --generate-name
 ```
 
-If you do not want the default (and fun) way of helm naming a release, you can force it with the `--name` option.
+If you do not want to let Helm choose a release name, you can force it with the `--name` option.
 
 Helm will make upgrades, installations, and uninstallations a lot easier as many times, the action is done via one-liners.
 
