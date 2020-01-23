@@ -6,19 +6,35 @@ At first, we will do things quite manually, so you can experience the command li
 
 ## Pre-requisites
 
+If you already have a Microsoft account with Azure credits on it, then you are fine already. If not... hang on!
+
+Then go to: https://azure.microsoft.com/en-us/free and click on "Start free". Choose to create a new account with "Create one!". While creating the account, choose "get a new email address". Warning: you will need a valid credit card to create the account. Once done, you get the equivalent of $200 USD for your trial.
+
 ## Create a Kubernetes Cluster
 
 First we need to create a cluster, I will use my Azure Subscription to do that.  
-But you can use Amazon, Google Cloud, your laptop (Docker for Windows/Mac, microk8s on Ubuntu Linux, etc), your OpenStack
+But you can use Amazon, Google Cloud, your laptop (Docker for Windows/Mac, microk8s on Ubuntu Linux, etc), your OpenStack.
 
-Get the Kubernetes versions available in Japan:
+The very first thing is to install the Azure CLI from https://docs.microsoft.com/en-us/cli/azure/install-azure-cli?view=azure-cli-latest.
+
+Login your Azure account:  
+```console
+az login
+```
+
+And get the locations you can use:
 
 ```console
-az aks get-versions --location 'japan east' --query 'orchestrators[].orchestratorVersion'
+az account list-locations
+```
+
+Get the Kubernetes versions available in the region you wish to use (I will use Japan as an example):
+
+```console
+az aks get-versions --location 'japan east' -o table
 ```
 
 ```console
-az login
 az group create --name puretech-jp --location japaneast
 
 time az aks create --resource-group puretech-jp \
@@ -36,7 +52,7 @@ az aks list -o table
 ```
 Name          Location   ResourceGroup   KubernetesVersion   ProvisioningState   Fqdn
 --------      ---------  --------------  ------------------  ------------------  --------------------------
-puretech-k8s  japaneast  genesys-jp      1.13.12             Succeeded           xxxxxx.japaneast.azmk8s.io
+puretech-k8s  japaneast  puretech-jp      1.15.7              Succeeded           xxxxxx.japaneast.azmk8s.io
 ```
 
 Notice the FQDN, yes with cloud implementations, you generally get an FQDN you can use...
@@ -58,9 +74,9 @@ kubectl get nodes
 
 ```
 NAME                                STATUS   ROLES   AGE   VERSION
-aks-agentpool-23925959-vmss000000   Ready    agent   77m   v1.13.12
-aks-agentpool-23925959-vmss000001   Ready    agent   77m   v1.13.12
-aks-agentpool-23925959-vmss000002   Ready    agent   77m   v1.13.12
+aks-agentpool-23925959-vmss000000   Ready    agent   77m   v1.15.7
+aks-agentpool-23925959-vmss000001   Ready    agent   77m   v1.15.7
+aks-agentpool-23925959-vmss000002   Ready    agent   77m   v1.15.7
 ```
 
 
@@ -571,6 +587,12 @@ kubectl delete virtualservices --all
 kubectl delete gateways --all
 ```
 
+To delete the Kubernetes cluster entirely (provided you used Azure):
+
+```console
+az group delete --name puretech-jp --yes --no-wait
+```
+
 # Food for Thoughts
 
 There are many more exciting projects in the Kubernetes world, one of the most active community on the planet:
@@ -579,6 +601,7 @@ There are many more exciting projects in the Kubernetes world, one of the most a
 - [OpenWhisk](https://openwhisk.apache.org/), open FaaS from Apache
 - [Traefik](https://traefik.io), Cloud Native Router
 - [Velero](https://github.com/vmware-tanzu/velero), Backup/Restore (ex Heptio Ark)
+- [Knative](https://cloud.google.com/knative), build and run serverless applications
 - Check the CNCF projects: https://www.cncf.io/projects, https://www.cncf.io/sandbox-projects.
 
 Horizon? Well....
