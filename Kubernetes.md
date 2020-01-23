@@ -1,5 +1,11 @@
 # Having more fun with Kubernetes
 
+In this section, we will deploy the application we created in the [Docker] section with [Kubernetes](https://kubernetes.io).
+
+At first, we will do things quite manually, so you can experience the command line and understand where things come from. And later, we will automate things more and more.
+
+## Pre-requisites
+
 ## Create a Kubernetes Cluster
 
 First we need to create a cluster, I will use my Azure Subscription to do that.  

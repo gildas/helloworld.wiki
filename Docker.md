@@ -1,11 +1,22 @@
 # Having fun with Docker
 
+In this section, we will spend sometime with [Docker](https://www.docker.com) to run and build containers.
+
+We will also experience a bit of the pain when you do all things manually by creating networks and other objects. So, we understand what [Kubernetes](https://kubernetes.io) does and why it helps us so nicely.
+
+A word of caution: If you already know Docker, this section is not really for you as you will not learn much if anything here.
+
 ## Pre-requisites
 
 Here we assume you have installed [Docker](https://www.docker.com) on your machine (Docker for Windows, Docker for Mac, snap).
 
+If this is not the case, please follow these tutorials:  
+- Windows: https://docs.docker.com/docker-for-windows/install
+- MacOS: https://docs.docker.com/docker-for-mac/install
+- Debian/Ubuntu: https://snapcraft.io/docker
+- RedHat/Centos: https://docs.docker.com/install/linux/docker-ce/centos
 
-## Let's run things
+## Let's Run Things
 
 To get warmed up, let's run the most famous program (ever):
 
@@ -40,8 +51,7 @@ More interesting, want to play with "BASH"?, just run this:
 docker run --rm -it ubuntu bash
 ```
 
-
-## Where is my stuff?
+## Where Is My Stuff?
 
 To run the container, we saw Docker downloaded/pulled an image, we can see it here:  
 ```console
@@ -95,4 +105,36 @@ Do not forget to clean up from time to time. Here we will simply remove that `he
 docker rmi hello-world
 ```
 
-There are more things we can do like networks, storages, etc. But, well, there is Kubernetes!
+Remember, you cannot remove an image if a container uses it. Even if the container is stopped.
+
+In that case, you need to do `docker rm <container>` before running `docker rmi <image>`.
+
+## Grow a Website
+
+Now that we know how to run containers, let's deploy an application that has:  
+- a website frontend
+- a database
+
+Since all applications will run in containers, these will have to communicate with each other. This should be done in a private network.
+
+### Docker networks
+
+### Deploy the Database
+
+### Docker Volumes
+
+### Deploy the website
+
+## Build Your Own Images
+
+## Publish Your Images
+
+## Limitations
+
+While Docker is fun and gets things done, you could see the amount of work we had to do just to run a simple web application.
+
+All, work was done through the command line. It is not easy to deploy automatically that application.
+After a while, many people started to write stuff to make this happen.
+
+Even Docker tried it, it is/was called Docker Swarm. This little fellow had its glory days, but in the end, something better than sliced bread was created: Kubernetes!
+
