@@ -1,8 +1,16 @@
 # Having more fun with Kubernetes
 
-In this section, we will deploy the application we created in the [Docker] section with [Kubernetes](https://kubernetes.io).
+In this section, we will deploy the application we created in the [Docker](./Docker) section with [Kubernetes](https://kubernetes.io).
 
 At first, we will do things quite manually, so you can experience the command line and understand where things come from. And later, we will automate things more and more.
+
+A Kubernetes Cluster is a set of hosts that deliver the Kubernetes workload. Each host is called a **node**. There are 2 types of nodes, the worker nodes (also called minions, historically) that actually perform the execution of the containerized applications; and the master nodes. The latter run on the **control plane**, a place where applications for managing the cluster itself run.
+
+With providers like Microsoft Azure, AWS, and Google Cloud, you can get to only the worker nodes. The Control Plane is handled by the providers and is usually not even billed to you.
+
+This allows great flexibility and you do not have to care about the hassle of Kubernetes maintenance. They even take care of upgrade the cluster for you! And have cool stuff like Node auto-scaling (which can get expensive as actual nodes can be instantiated automatically).
+
+Here, we will use Microsoft Azure to run Kubernetes. If you prefer something else, please refer to the documentation of your cloud provider (I also added at the end of this document, the popular ones).
 
 ## Pre-requisites
 
@@ -35,10 +43,10 @@ az aks get-versions --location 'japan east' -o table
 ```
 
 ```console
-az group create --name puretech-jp --location japaneast
+az group create --name deathstar-jp --location japaneast
 
-time az aks create --resource-group puretech-jp \
-  --name puretech-k8s \
+time az aks create --resource-group deathstar-jp \
+  --name deathstar-k8s \
   --node-count 3 \
   --enable-addons monitoring \
   --generate-ssh-keys
@@ -52,7 +60,7 @@ az aks list -o table
 ```
 Name          Location   ResourceGroup   KubernetesVersion   ProvisioningState   Fqdn
 --------      ---------  --------------  ------------------  ------------------  --------------------------
-puretech-k8s  japaneast  puretech-jp      1.15.7              Succeeded           xxxxxx.japaneast.azmk8s.io
+deathstar-k8s  japaneast  deathstar-jp      1.15.7              Succeeded           xxxxxx.japaneast.azmk8s.io
 ```
 
 Notice the FQDN, yes with cloud implementations, you generally get an FQDN you can use...
@@ -61,7 +69,7 @@ If you do not have the Kubectl client you can get it with: `az aks install-cli`.
 
 To be able to talk to the cluster, via `kubectl`, we need some credentials. With Azure this is very easy:  
 ```console
-az aks get-credentials --resource-group puretech-jp --name puretech-k8s
+az aks get-credentials --resource-group deathstar-jp --name deathstar-k8s
 ```
 
 ## Deployments & Pods
@@ -590,7 +598,7 @@ kubectl delete gateways --all
 To delete the Kubernetes cluster entirely (provided you used Azure):
 
 ```console
-az group delete --name puretech-jp --yes --no-wait
+az group delete --name deathstar-jp --yes --no-wait
 ```
 
 # Food for Thoughts
@@ -636,5 +644,5 @@ Run with `tmux`. Store the following in a tmuxp config:
 
 When we are done:  
 ```console
-az group delete --name puretech-jp --yes --no-wait
+az group delete --name deathstar-jp --yes --no-wait
 ```
