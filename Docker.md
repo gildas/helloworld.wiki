@@ -16,6 +16,8 @@ If this is not the case, please follow these tutorials:
 - Debian/Ubuntu: https://snapcraft.io/docker
 - RedHat/Centos: https://docs.docker.com/install/linux/docker-ce/centos
 
+To really enjoy life and make me happy, you will also install [git](https://git-scm.com), the source control manager.
+
 ## Let's Run Things
 
 To get warmed up, let's run the most famous program (ever):
@@ -50,6 +52,8 @@ More interesting, want to play with "BASH"?, just run this:
 ```console
 docker run --rm -it ubuntu bash
 ```
+
+(You can check [Docker's Help](https://docs.docker.com/engine/reference/commandline/run/) for the gazillion options you can use).
 
 ## Where Is My Stuff?
 
@@ -119,13 +123,238 @@ Since all applications will run in containers, these will have to communicate wi
 
 ### Docker networks
 
+A Docker network is a virtual network that runs over the Docker host's physical network. Containers that are started on that network are like in a LAN.
+
+Since we will have a database server and a web frontend server, they need to be on the same network to deliver the proper user experience.
+
+Creating a Docker network is actually very simple to do:  
+```console
+docker network create mynet
+```
+
+You can check the existing Docker network with:  
+```console
+docker network ls
+```
+
+You should get something like:  
+```console
+NETWORK ID    NAME    DRIVER SCOPE
+4cd35f0f3c40  bridge  bridge local
+420363a18201  host    host   local
+515f4e40f0f7  mynet   bridge local
+f3b8e366b886  none    null   local
+```
+
+You can see your new network is not alone! There are "bridge", "host", and "none".
+
+The `DRIVER` in that list is the type of driver for each network that is created:  
+- `bridge`, a driver that bridge the Docker host's NIC and gives standard networking,
+- `host`, a driver that allows the containers to talk to the Docker host but not outside,
+- `null`, a driver that disables networking for containers.
+
+There are a few more drivers, but you will not see them very often.
+
+The defaut driver when you create a network is `bridge`.
+
+Deleting a network is as simple as:  
+```console
+docker network rm mynet
+```
+
+A word of caution: you can pefectly delete the core networks (bridge, host, none), nothing prevents you. Bu then you will be in a lot of trouble as many Docker apps rely on these.
+
+Also, a network is just what the name implies. There is no smart routing, etc. Another point for Kubernetes...
+
 ### Deploy the Database
+
+Now that we have our network, we can deploy cool stuff in there. The first container we need is the database service.
+
+It is deceptively simple:  
+```console
+docker run --name db --net mynet --detach mongo
+```
+
+Not what happens after hitting enter. The Mongo DB image gets downloaded from a magic kingdom (we will see those a bit later), then a container is started on the private network we made, and detached from stdin/stdout (like a daemon or Windows Service).
+
+After a few seconds (really, that fast!), the database is happily running:  
+```console
+docker ps
+```
+
+```
+CONTAINER ID  IMAGE  COMMAND                 STATUS        PORTS      NAMES
+c599273c6454  mongo  "docker-entrypoint.s…"  Up 9 seconds  27017/tcp  db
+```
+
+That's it! You now have a Database running.
+
+Let's query it just to make sure.  
+Well, traditionally, people would go on Mongo's website to download a mongo client, start it querying the database.
+
+But, remember, you now live in the future! There is a container for that! And it is even the same Mongo Docker image!
+
+This has the advantage of not polluting your own machine with extra bloatware, you can run and test different versions of the client/server.
+
+Here we go:  
+```console
+docker run --rm -it --net mynet mongo mongo --host db test
+```
+
+A few words on the CLI arguments:
+- `--rm`, means remove the container once it is stopped. By default, after being stopped, containers are left in the stopped status,
+- '-i', keeps stdin connected to your shell. That way you can interact with the container directly,
+- '-t', allocate a pseudo terminal (tty),
+- The first `mongo` is the name of the image,
+- The second `mongo` is the application to run in that image (i.e., the mongo client),
+- arguments after the arguments to pass to the mongo client application.
+
+After hitting <Enter>, you get some Mongo banner and information, then a mongo client prompt: "> "
+
+Let's run some simple typical Mongo queries:  
+```console
+> db.getName()
+test
+> db.getMongo()
+connection to db:27017
+> db.getSession()
+session { "id" : UUID("a6c08b21-af5a-43f1-b1c5-6ff993f80438") }
+> ^D
+```
+
+In another shell session, if you run `docker ps`, you will see 2 active containers (at least). As shown here:  
+```
+CONTAINER ID IMAGE COMMAND                CREATED       PORTS     NAMES
+f591ce0e57a5 mongo "docker-entrypoint.s…" 4 minutes ago 27017/tcp reverent_ellis
+cf451c602c7b mongo "docker-entrypoint.s…" 6 minutes ago 27017/tcp db
+```
+
+When you enter <Control-D>, you exit the mongo client and terminate the container. Since we used `--rm`, the said container is also destroyed.
+
+You can check the logs of any active or stopped container:  
+```console
+docker logs --follow db
+```
+
+The `--follow` option allows the log display to not stop and keep showing new log entry (like `tail -f` on Unix).
+
+Now let's load some data into the Database:
+```console
+curl -sSL https://tinyurl.com/northwind-db | \
+docker exec -i db mongoimport -d Northwind -c categories --type csv --headerline
+```
+
+(The TinyURL is a shortcut for https://raw.githubusercontent.com/tmcnab/northwind-mongo/master/categories.csv )
+
+And Query it:  
+```console
+docker exec db mongo localhost/Northwind \
+  --eval 'db.categories.find({CategoryName: "Produce"})'
+```
+```
+MongoDB shell version v4.2.2
+connecting to: mongodb://localhost:27017/Northwind?compressors=disabled&gssapiServiceName=mongodb
+Implicit session: session { "id" : UUID("8de89d7d-5265-40d9-a228-e3d37fca5831") }
+MongoDB server version: 4.2.2
+{
+  "_id" : ObjectId("5e2a6dfbb1cae03bd50a609c"),
+  "CategoryID" : 7,
+  "CategoryName" : "Produce",
+  "Description" : "Dried fruit and bean curd",
+  "Picture" : "0x......" }
+```
+
+Amazing! Ok, now let's stop the database and do something else...  
+```console
+docker stop db
+docker rm db
+```
+
+Er.... wait a minute.... where is the data now?!?
+
+Well, that is a big lesson of containers. The data stored in the container, gets destroyed when the container dies and is removed.
+
+If you want the data to persist through container lives, you have to store that data on something called a `Docker volume`.
+
+This is a very different, but key, point of Virtual Macnines. Data and Applications are clearly separated in the Container World. And containers are considered ephemeral.
 
 ### Docker Volumes
 
+So, now we need the third kind of object found in the Container World: The Volume.
+
+A volume is a bit like a "Virtual Disk" that is allocated by Docker.  
+On modern deployments of Docker, instead of creating a real virtual disk, a space of the current partition is reserved. This is called an Overlay. Far more efficient in terms of storage and I/O.
+
+Creating a volume is as simple as creating a network (in terms of CLI syntax):  
+```console
+docker volume create db_data
+```
+
+Similarly, `docker volume ls` will list all volumes and `docker volume rm` will destroy a volume (that is not attached to any container, of course).
+
+Now we can start the Database and *mount* the volume where the database data should be stored:  
+```console
+docker run --detach \
+  --net mynet \
+  --mount type=volume,source=db_data,destination=/data/db \
+  --name db \
+  mongo
+```
+
+Now, the database service will store data thinking it is on a local path, while the data goes on a `Docker Volume`. 
+
+When the container dies and is removed (try it!) the data prevails. Starting another container mounting it gives your data back.
+
+That concept of volumes is central to cloud computing of the modern age. Kubernetes uses it heavily (called a Persistent Volume), OpenStack, Azure, AWS, Google Cloud, etc. have this concept.
+In a way you can also say that old Virtual Machine platforms had it too, but that was not so clearly defined and needed.
+
+Now that we have a running and healthy database, let's query it fashionably!
+
 ### Deploy the website
 
+And for that we need a web frontend. Luckily, there is something for that: github.com/gildas/mongo-northwind
+
+Here we go:  
+```console
+docker run --detach \
+  --net mynet \
+  --env DB_HOST=db \
+  --publish 3000:3000 \
+  --name website \
+  gildas/mongo-northwind
+```
+
+Note the new stuff:  
+- `--env DB_HOST=db`, sets the given environment variable inside the container (the image will use to to connect ot the said database host),
+- `--publish 3000:3000`, forwards requests sent to the Docker host server on port 3000 to the container on its port 3000.  
+  `local-port:container-port` or `ip-address:local-port/container-port/protocol` (like tcp, udp)
+
+You can now browse http://localhost:3000 and see the magic in action.
+
+You can even query the database via a REST API:
+```console
+curl -sSL http://localhost:3000/api/v1/products | jq
+```
+
+Don't forget to have a look at the website logs:
+```console
+docker logs --follow website | pino-pretty
+```
+
 ## Build Your Own Images
+
+Now that we had fun with Docker images from the Open Source world, let's build our own. This section is very important when you want to deploy a custom application and is used also in the Kubernetes world.
+
+Let's have another take at the infamous **Hello World** application and make it a web server.
+
+Fortunately, you will not have to write this application, you can download it from https://github.com/gildas/helloworld/archive/1.0.0.zip, or event better, clone the git repository:
+
+```console
+git clone https://github.com/gildas/helloworld.git
+cd helloworld
+git checkout 1.0.0
+```
+
 
 ## Publish Your Images
 
