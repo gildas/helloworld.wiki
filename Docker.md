@@ -310,7 +310,7 @@ In a way you can also say that old Virtual Machine platforms had it too, but tha
 
 Now that we have a running and healthy database, let's query it fashionably!
 
-### Deploy the website
+### Deploy the Website
 
 And for that we need a web frontend. Luckily, there is something for that: github.com/gildas/mongo-northwind
 
@@ -355,10 +355,68 @@ cd helloworld
 git checkout 1.0.0
 ```
 
+Once you are in the source folder, you can see a typical Node.JS web server. You might think "Oh shoot [or worse]! I don't have Node.JS, yarn on my machine! I am doomed". Well, remember, we live in the future now. We will use containers even for building!
 
-## Publish Your Images
+To buld a Docker image, we have to describe the tasks to perform in a file called `Dockerfile`. If we look at the one from the project we get this:  
+```dockerfile
+FROM node:10-alpine
+LABEL vendor="GENESYS, Inc."
+LABEL maintainer="Gildas Cherruel <gildas.cherruel@genesys.com>"
 
-## Limitations
+ENV APP_ROOT /usr/local/src
+WORKDIR ${APP_ROOT}
+
+#set our node environment
+ARG NODE_ENV=production
+ENV NODE_ENV ${NODE_ENV}
+ARG PORT=3000
+ENV PORT ${PORT}
+
+# Expose web port
+EXPOSE ${PORT}
+
+# Install application
+COPY . ${APP_ROOT}/
+ENV  PATH ${APP_ROOT}/node_modules/.bin:$PATH
+RUN  yarn install
+
+USER node
+
+CMD [ "node", "server.js" ]
+```
+
+As you might have guessed, this is a declarative language:
+
+1. You start by telling Docker the image you start `FROM`. Although you can start from scratch, you typically start with an image that is endorsed by the creators of the platform you use. Here it is `node` that is made directly by the NodeJS people.  
+  You might have noticed we also give a version number (instead of nothing or `latest`) as you want to use some LTS versions. And here we use a specific version of Linux called [alpine](https://alpinelinux.org), known for its small size and frugality. Although, this is not an obligation to do so.
+2. We also add some `LABEL` information since we are Good Citizens. While not mandatory, it is always a Good Thing(tm) to let people know who made this image and how to contact them in case of trouble.
+3. Next step is to tell where the application will be built in the image, aka the `WORKDIR`
+4. And give some customization environment variables that can be used later on to configure the container (`ARG` and `ENV`)
+5. Then we `EXPOSE` the port the application will use to the outside world (without this, the container will never receive any request)
+6. We `COPY` the source code into the image
+7. and we install the application (`RUN yarn install`). That step will build the app and install all the stuff needed to run the website later on.
+8. We tell Docker to run the app using a "harmless" user: `USER node`. This is extremely important, otherwise the container will run as the root user inside creating tons of security issues. In our case, the user `node` was created in the image `node:10`
+9. Finally, we tell Docker what to run when the container is loaded. Here, our website.
+
+Now, in the same folder, let's build the image:  
+```console
+docker build -t helloworld:1.0.0 .
+docker tag helloworld:1.0.0 helloworld:latest
+docker images
+```
+```
+REPOSITORY  TAG     IMAGE ID      CREATED        SIZE
+helloworld  1.0.0   6f39bbdae330  5 minutes ago  78.1MB
+helloworld  latest  6f39bbdae330  5 minutes ago  78.1MB
+```
+
+As you can see we gave a version number to this image (we *tageed* it). The tag `latest` is added as well to tell which is the latest version. That is being a Good Citizen.
+
+The build process should not take very long and you can see the image is fairly small. Also, nothing like nodejs, yarn, etc was installed on your computer!
+
+## Publish Your Images to Registry
+
+## Docker Limitations
 
 While Docker is fun and gets things done, you could see the amount of work we had to do just to run a simple web application.
 
@@ -366,4 +424,6 @@ All, work was done through the command line. It is not easy to deploy automatica
 After a while, many people started to write stuff to make this happen.
 
 Even Docker tried it, it is/was called Docker Swarm. This little fellow had its glory days, but in the end, something better than sliced bread was created: Kubernetes!
+
+Kubernetes has competition: []Apache Mesos](https://mesos.apache.org), [Nomad](https://www.nomadproject.io), and others. But, in my opinion, Kubernetes set the bar and won the war, period.
 

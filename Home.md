@@ -1,4 +1,4 @@
-This wiki is the Hands-on content of a presentation I gave to GENESYS PureTech Japan.
+This wiki is the Hands-on content of a presentation I gave to GENESYS PureTech Japan and at the APAC Partner Conference 2020 in Bangkok.
 
 After the PowerPoint Presentation, the idea was to see things in action...
 
