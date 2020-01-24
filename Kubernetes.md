@@ -60,7 +60,7 @@ az aks list -o table
 ```
 Name          Location   ResourceGroup   KubernetesVersion   ProvisioningState   Fqdn
 --------      ---------  --------------  ------------------  ------------------  --------------------------
-deathstar-k8s  japaneast  deathstar-jp      1.15.7              Succeeded           xxxxxx.japaneast.azmk8s.io
+deathstar-k8s  japaneast  deathstar-jp   1.15.7              Succeeded           xxxxxx.japaneast.azmk8s.io
 ```
 
 Notice the FQDN, yes with cloud implementations, you generally get an FQDN you can use...
@@ -145,10 +145,6 @@ We can now get our hello World!:
 curl http://52.155.117.47
 ```
 
-```
-Hello world!
-```
-
 ## Scaling
 
 Now, our new service is a phenomenal success, we get customers from all over the world, more importantly, we get an ever increasing amount of webpage hits. Clearly, we cannot cope up with the pace with just one instance (`Pod`).
@@ -208,55 +204,520 @@ This is a simple rollout strategy and more are available (blue/green, red/black,
 
 ## Graduate to YAML
 
-Until now, we did everything manually and it was fun (wasn't it?). But this does not scale when you have to handle thousands of objects and keep track of your actions.
+Until now, we did everything manually and it was fun (wasn't it?). But this does not scale when you have to handle thousands of objects and keep track of your actions. The website and database we deployed before in Docker would be a tedious task to deply manually here as well.
 
 Turns out, Kubernetes uses some scripting language: YAML. You can describe a full application with YAML files and simply apply them when deploying.
 
-As an example these are the YAML files to create the app we used so far:
+So, we will deploy the very same application, but using Kubernetes declarative way.
+
+Since we already know what we would need thanks to our learning experience with Docker and previously with the hello-world on Kubernetes, know what we should build and in what order.
+
+### Create a Persistent Volume
+
+The first thing is to create a Volume to host the Northwind Data.
+
+First we need a persistent storage for our database. With Docker, we simply created a volume. With Kubernetes, we have to build a volume claim (PersistentVolumeClaim).
+Because there is not only one type of volume, like in Docker, but there are many and they vary a lot from a cloud provider to another. Which means, we don't know what it takes to create, say, a 10GB disk storage. And, we do not need to know, most of the time. That can be a Microsoft Azure Block Storage, an AWS, or Google Cloud Platform.
+
+You can deploy the YAML like this:  
+
+```console
+kubectl apply -f https://tinyurl.com/k8s-northwind/00-create-persistentvolumeclaim.yaml
+```
+
+And here is the actual YAML that is applied:  
+```yaml
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: mongodb
+  labels:
+    app: northwind
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+```
+
+In the `labels`, we want data we can use to select that object later easily. The `app` we are building is a good example.
+In the `specs` we will ask for a 10Gi volume.
+
+To know if it worked, you can check:
+
+```console
+kubectl describe persistentvolumeclaim mongodb
+```
+
+You will see the status (if all went well, it is `Bound`) and a serie of `Events` that tells the creation of the object.
+
+You also get the name of the `PersistentVolume` that was created. You can then execute a `kubectl describe` on the latter.
+
+Another way is to get the `events` of the cluster:
+
+```console
+kubectl get events
+```
+
+Note: On Unix, you can open a shell and query for the events regularly, like a dashboard:
+
+```console
+watch -n 1 kubectl get events
+```
+
+An equivalent on Windows PowerShell goes like:
+
+```posh
+while(1){ clear ; kubectl get pods ; sleep 1 }
+```
+
+### Deploy the Database
+
+This is done by creating a `Deployment` object. This is a very powerful object as it will create number of `Pods` (replicas) automatically and make sure they run at all times.
+
+```console
+kubectl apply -f https://tinyurl.com/k8s-northwind/01-create-deployment-backend.yaml
+```
+
+And here is the actual YAML that is applied:  
+```yaml
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: mongodb
+  labels:
+    app: northwind
+    tier: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: northwind
+      tier: backend
+  template:
+    metadata:
+      labels:
+        app: northwind
+        tier: backend
+    spec:
+      containers:
+        - name: mongodb
+          image: mongo
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 27017
+              protocol: TCP
+              name: mongodb
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: mongodb
+```
+We can check the deployment is working:
+
+```sh
+kubectl get deployments
+```
+```
+NAME      DESIRED   CURRENT   UP-TO-DATE   AVAILABLE   AGE
+mongodb   1         1         1            1           34m
+```
+
+```sh
+kubectl describe deployment mongodb
+```
+```yaml
+Name:                   mongodb
+Namespace:              default
+CreationTimestamp:      Mon, 13 May 2019 09:46:35 +0900
+Labels:                 app=northwind
+                        tier=backend
+Annotations:            deployment.kubernetes.io/revision=1
+Selector:               app=northwind,tier=backend
+Replicas:               1 desired | 1 updated | 1 total | 1 available | 0 unavailable
+StrategyType:           RollingUpdate
+MinReadySeconds:        0
+RollingUpdateStrategy:  25% max unavailable, 25% max surge
+Pod Template:
+  Labels:  app=northwind
+           tier=backend
+  Containers:
+   mongodb:
+    Image:        mongo
+    Port:         27017/TCP
+    Host Port:    0/TCP
+    Environment:  <none>
+    Mounts:
+      /data/db from data (rw)
+  Volumes:
+   data:
+    Type:       PersistentVolumeClaim (a reference to a PersistentVolumeClaim in the same namespace)
+    ClaimName:  mongodb
+    ReadOnly:   false
+Conditions:
+  Type           Status  Reason
+  ----           ------  ------
+  Available      True    MinimumReplicasAvailable
+  Progressing    True    NewReplicaSetAvailable
+OldReplicaSets:  <none>
+NewReplicaSet:   mongodb-bf8c5ffb9 (1/1 replicas created)
+Events:
+  Type    Reason             Age   From                   Message
+  ----    ------             ----  ----                   -------
+  Normal  ScalingReplicaSet  35m   deployment-controller  Scaled up replica set mongodb-bf8c5ffb9 to 1
+```
+
+### Initializing the Database
+
+To initialize the database, we will use the same technique we used when working with docker natively.
+
+In a shell, we need to give an access to the database from the local machine:
+
+```sh
+kubectl port-forward \
+  $(kubectl get pod -l app=northwind,tier=backend -o jsonpath="{.items[0].metadata.name}") \
+  27017:27017
+```
+For windows users, open a PowerShell session and type this intead:
+
+```posh
+ kubectl port-forward `
+   (kubectl get pod -l app=northwind,tier=backend -o jsonpath="{.items[0].metadata.name}") `
+   27017:27017
+```
+
+Here, note how we get the name of the Pod that runs the database.
+- we query the pods selecting (`-l` or `--selector`) for pods labeled app=northwind and tier=backend
+- then we extract from the results the name of the first match
+
+And, let's upload data:
+
+```sh
+for collection in categories customers employees-territories employees northwind order-details orders products regions shippers suppliers territories; do
+  echo "Importing Collection $collection"
+  curl -sSL https://raw.githubusercontent.com/tmcnab/northwind-mongo/master/${collection}.csv | \
+  docker run --rm -i mongo mongoimport -h host.docker.internal -d Northwind -c ${collection} --type csv --headerline
+done
+```
+
+On Windows, open a PowerShell session and type this instead:
+
+```posh
+"categories","customers","employees-territories","employees","northwind","order-details","orders","products","regions","shippers","suppliers","territories" | `
+ForEach {
+  echo "Importing Collection $_"
+  Invoke-RestMethod https://raw.githubusercontent.com/tmcnab/northwind-mongo/master/$_.csv | `
+  docker run --rm -i mongo mongoimport -h host.docker.internal -d Northwind -c $_ --type csv --headerline
+}
+```
+
+We can now stop the `port forward`.
+
+There are more advanced ways (that a more Kubernetes spirit), but they are more complex, especially for an introduction to Kubernetes.
+
+### Create a Service to access the Database
+
+In Kubernetes, Pods and the external world cannot talk to Pods directly. In other words, there is no "route" between pods.
+To receive traffic, Pods need to be paired with a `Service`.
+
+You can see a `Service` as a proxy, or reverse proxy, that tells others (outside, other pods) "Here is a hostname and a port you can connect to, I will take care of sending your traffic the proper pods".
+
+To simplify, there are mainly 2 types of `Services`: ClusterIP and LoadBalancer. The former is used between pods and the latter for inbound traffic.
+
+Now, let's add the internal service for our database:
+
+```console
+kubectl apply -f https://tinyurl.com/k8s-northwind/02-create-service-backend.yaml
+```
+
+And here is the actual YAML that is applied:  
+```yaml
+kind: Service
+apiVersion: v1
+metadata:
+  name: mongodb
+spec:
+  selector:
+    app:  northwind
+    tier: backend
+  ports:
+    - name: mongodb
+      port: 27017
+      protocol: TCP
+```
+
+And get the information about that service:
+
+```sh
+kubectl get services
+```
+```
+NAME         TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)     AGE
+kubernetes   ClusterIP   10.96.0.1       <none>        443/TCP     121d
+mongodb      ClusterIP   10.103.137.61   <none>        27017/TCP   7s
+```
+
+```sh
+kubectl describe service mongodb
+```
+```yaml
+Name:              mongodb
+Namespace:         default
+Labels:            <none>
+Annotations:       <none>
+Selector:          app=northwind,tier=backend
+Type:              ClusterIP
+IP:                10.103.137.61
+Port:              <unset>  27017/TCP
+TargetPort:        27017/TCP
+Endpoints:         10.1.0.33:27017
+Session Affinity:  None
+Events:            <none>
+```
+
+Wait, we never mentioned the pods in there?!? Well, no. We "selected" them (`selector` field) by their labels. This is far more powerful than pointing at a given pod, development:
+- we do not need the exact type of the object that runs the code (yes, there are way more than pods and deployments)
+- we can select versions, environments, etc. the more labels you have, the more flexible you can be.
+- pods that need to talk to the Database do not need to know the backend they will use, where it is, etc only how to access its service. This is called "decoupling"
+
+### Deploy the website
+
+Now, let's create the website deployment:
+
+```console
+kubectl apply -f https://tinyurl.com/k8s-northwind/03-create-deployment-frontend.yaml
+```
 
 ```yaml
-apiVersion: apps/v1
 kind: Deployment
+apiVersion: apps/v1
 metadata:
-  name: helloworld
+  name: website
   labels:
-    app: helloworld
+    app: northwind
+    tier: frontend
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: helloworld
+      app: northwind
+      tier: frontend
   template:
     metadata:
       labels:
-        app: helloworld
+        app: northwind
+        tier: frontend
     spec:
       containers:
-      - name: helloworld
-        image: gildas/helloworld:3.0.0
----
-apiVersion: v1
+        - name: website
+          image: gildas/mongo-northwind:0.0.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DB_HOST
+              value: mongodb
+          ports:
+            - containerPort: 3000
+              protocol: TCP
+```
+
+Here, the main difference resides in `replicas: 2`: we want to run 2 pods upon the creation of the deployment.
+
+There is also a `env` section to give environment variables to the containers.
+
+### Create a Service to access the website
+
+**TODO:** Review this in the context of Azure.
+
+As before for the Database, we need to create a `Service` to access the frontend website. This service will be different as it will allow the outside world to use the application. In other words, we need a `LoadBalancer` service...
+
+```console
+kubectl apply -f https://tinyurl.com/k8s-northwind/04-create-service-frontend.yaml
+```
+
+And here is the actual YAML that is applied:  
+```yaml
 kind: Service
+apiVersion: v1
 metadata:
-  name: helloworld
-  labels:
-    app: helloworld
+  name: northwind
 spec:
   type: LoadBalancer
   selector:
-    app: helloworld
+    app:  northwind
+    tier: frontend
   ports:
-  - port: 80
-    protocol: TCP
-    targetPort: 3000
+    - port: 8080
+      targetPort: 3000
 ```
 
-You apply them like this:  
+**Note:** if port 80 is already used on your laptop, use another port for the service.
+
+Let's check the services:
+
+```sh
+kubectl get services
+```
+```
+NAME         TYPE           CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE
+kubernetes   ClusterIP      10.96.0.1       <none>        443/TCP        121d
+mongodb      ClusterIP      10.103.137.61   <none>        27017/TCP      31m
+northwind    LoadBalancer   10.108.117.68   localhost     8080:30572/TCP 6s
+```
+
+We can see a new LoadBalancer Service that listens on the `localhost`. We would use Kubernetes on AWS, Azure, GCP, the external IP address would be a static IP address on the Internet.
+
+Now, when you query the REST API of the service, you get stuff:
+
+```
+curl -sSL http://localhost:8080/api/v1/products
+```
+```
+[{"_id":"5cd8d2dg56674ef"..... ]
+```
+
+Note: You can pipe the results in [jq](https://stedolan.github.io/jq), if you have it to see pretty json.
+
+On Windows, you can use `iwr http://localhost:8080/api/v1/products` or open that URL in your browser.
+
+Don't forget to do a `kubectl logs --follow xxx` on all pods in the website to see its internal logs, so you can see your requests in action.
+
+Finally, open http://localhost:8080/ on your web browser, your fantastic app in Kubernetes will start cranking out results.
+
+### Scale the website automatically
+
+We currently use 2 Pods to handle the website. But what if the traffic fluctuates? We might need many more pods early morning and not that many at night, e.g.?
+
+Fortunately, Kubernetes has an object for that: `HorizontalPodAutoscaler` or `hpa`.
+
+It is an object that will monitor some resources of the pods that implement a given `Deployment` and will create or delete pods as conditions are met.
+
+Let's add one for our website:  
 ```console
-kubectl apply -f myspecs.yaml
+kubectl apply -f https://tinyurl.com/k8s-northwind/05-create-hpa-frontend.yaml
 ```
 
-This will create the `Service`, `Deployment`, `ReplicaSet`, and `Pod`s.
+And here is the actual YAML that is applied:  
+```yaml
+kind: HorizontalPodAutoscaler
+apiVersion: autoscaling/v2beta1
+metadata:
+  name: northwind
+  labels:
+    app: northwind
+spec:
+  scaleTargetRef:
+    kind:       Deployment
+    apiVersion: apps/v1
+    name:       website
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        targetAverageUtilization: 50
+```
+
+There is also a very quick way to add an `HorizontalPodAutoscaler`:
+
+```sh
+kubectl autoscale deployment website --min=2 --max=5 --cpu-percent=50
+```
+
+But the command line, as usual, is more limited than YAML descriptions.
+
+### Rolling Updates
+
+The REST API worked fine, but as you could see, the webpage is not looking great.
+Well, guess what, we heard through the grapevine there is a new version of the the Northwind website... Version 0.5.0, so it seems!
+
+We need to roll it out on our Kubernetes cluster... For the sake of this exercise, it is better to keep a shell/PowerShell with a w
+atch on the pods, so we can see the application being updated in real-time.
+
+First, let's check the current version of the website:
+
+```sh
+kubectl describe deployment website
+```
+
+In the data, we can see the image: `gildas/mongo-northwind:0.0.1` which means the version is 0.0.1.
+
+Now let's update the version we want for the deployment:
+
+```sh
+kubectl set image deployment/website \
+  website=gildas/mongo-northwind:0.5.0
+```
+
+As soon as we hit enter, we can see new pods being created with the new version, and the old ones being terminated when it is safe enough.
+
+We can check the success of the rollout by executing:
+
+```sh
+kubectl rollout status deployments/website
+```
+
+If something went wrong, like bugs in the new version or you mistyped the version or the image name, you can undo the rollout (back to what you had before):
+
+```sh
+kubectl rollout undo deployments/website
+```
+
+This was a very simple upgrade. Some more complex scenario can be covered like blue/green (gradually send traffic to the new version) or red/black (only one version gets the traffic [Netflix, Istio]) deployments.
+Kubernetes does not support these automatically, but they are still achievable with a few kubectl commands (E.g.: [blue/green deployments](https://www.ianlewis.org/en/bluegreen-deployments-kubernetes)).
+
+### Bonus: Configure the Dashboard
+
+While I am a huge fan of command line interfaces, well, others would prefer UI to manage their Kubernetes cluster.
+
+This is done very simply by applying some yaml script from Kubernetes.io themselves:
+
+```sh
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/master/aio/deploy/recommended/kubernetes-dashboard.yaml
+```
+
+Then create a user to connect to the dashboard:
+And give that user some rights to use the dashboard and Kubernetes:
+```console
+kubectl apply -f https://tinyurl.com/k8s-northwind/06-create-dashboard-admin.yaml
+kubectl apply -f https://tinyurl.com/k8s-northwind/07-create-dashboard-admin-role.yaml
+```
+
+And here is the actual YAML that is applied:  
+```yaml
+kind: ServiceAccount
+apiVersion: v1
+metadata:
+  name: admin-user
+  namespace: kube-system
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: admin-user
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: admin-user
+  namespace: kube-system
+```
+
+You will need a *Token* to authenticate with the Dashboard. To retrieve the Token of the generated admin user:
+
+```sh
+kubectl -n kube-system describe \
+  secret $(kubectl -n kube-system get secret | grep admin-user | awk '{print $1}') | \
+  awk '/^token:/{print $2}'
+```
+
+On MacOS, you can pipe the result into `pbcopy`.
 
 # Having way too much fun with Kubernetes
 
