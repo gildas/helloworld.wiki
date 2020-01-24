@@ -414,7 +414,91 @@ As you can see we gave a version number to this image (we *tageed* it). The tag 
 
 The build process should not take very long and you can see the image is fairly small. Also, nothing like nodejs, yarn, etc was installed on your computer!
 
+An interesting fact is Docker built the image in layers. That allows Docker to load new version faster as the identical layers between versions are not downloaded again.
+
+Let's run that image in a container and see what an amazing application we got:
+```console
+docker run --rm --detach \
+  --publish 3000:3000 \
+  --name helloworld \
+  helloworld:1.0.0
+```
+
+If we do not specify a version, `latest` is assumed. Let's browse http://localhost:3000. Wow...
+
+Now, let's stop it `docker stop helloworld`. While the container really dies, you might have noticed it took quite some time.  
+This is because Docker stops containers by sending the SIGTERM signal to the first process running in that container. Which means, a well written application will handle that signal and terminate gracefully.
+
+Since we hate having bugs in our apps, we go back to the drawing board and fix it...  
+```console
+git checkout 2.0.0
+```
+
+Or, download and extract the link https://github.com/gildas/helloworld/archive/2.0.0.zip. But frankly, use `git`...
+
+Let's build the new image:  
+```console
+docker build -t helloworld:2.0.0 .
+docker tag helloworld:2.0.0 helloworld:latest
+docker images
+```
+```
+REPOSITORY  TAG     IMAGE ID      CREATED              SIZE
+helloworld  2.0.0   2d077e6b8c00  About a minute ago   78.1MB
+helloworld  latest  2d077e6b8c00  About a minute ago   78.1MB
+helloworld  1.0.0   6f39bbdae330  5 minutes ago        78.1MB
+```
+
+Note how fast the new image is built. Docker reuses the layers that have not changed and build only what is necessary. Also, as you can see `latest` now "points" to the same id as `2.0.0`.
+
+Let's run our new version and browse to http://localhost:3000
+We should not see any difference.  
+```console
+docker run --rm --detach \
+  --publish 3000:3000 \
+  --name helloworld \
+  helloworld:2.0.0
+```
+
+But, now when we stop the container, things are VERY different. It stops almost intantaneously.
+
+You might have noticed a fairly annoying fact: While we were updating the application to the new version (2.0.0), we had to stop the container running the first version. Which means there was a downtime of a few seconds at least.
+This is very difficult to solve using just Docker and is one of the areas Kubernetes shines, as we will see later.
+
 ## Publish Your Images to Registry
+
+Last important subject on Docker for today. We have written a fantastic and amazing application and now it is time to unleash it so the world can finally enjoy the best `hello-world` ever...
+
+In the old world, you would send DVDs, ISO images, even download links to the application.
+
+In the Container world, we distribute application via **registries**. Basically, a registry is a big repository that stores your app and get deliver the Docker images to the docker client, Kubernetes, etc.
+
+There are many registries that exists on Azure, AWS, Google Cloud, JFrog, etc. The most well known is the one run by the Docker folks: https://hub.docker.com
+
+It is the ideal place for OpenSource images and can be used for private stuff as well (provided you pay, but of course).
+
+I will use my hub's account to demonstrate this.
+
+The first step is to tag the versions we want to store on the registry (or *push*) with the registry hostname. In the case of the Docker Hub, your docker userid is enough:  
+```console
+docker tag helloworld:1.0.0  gildas/helloworld:1.0.0
+docker tag helloworld:2.0.0  gildas/helloworld:2.0.0
+docker tag helloworld:latest gildas/helloworld:latest
+docker push gildas/helloworld
+```
+
+Then if you go to my Hub's page (https://hub.docker.com/gildas), you will see the available images (you will actually see versions 3.0.0 and 4.0.0 that we will use in the Kubernetes section).
+
+If you use a private registry, chances are you will have to login to that registry before being able to push to it:  
+```console
+docker tag helloworld:1.0.0  docker.acme.com/gildas/helloworld:1.0.0
+docker tag helloworld:2.0.0  docker.acme.com/gildas/helloworld:2.0.0
+docker tag helloworld:latest docker.acme.com/gildas/helloworld:latest
+docker login https://docker.acme.com -u gildas
+docker push docker.acme.com/gildas/helloworld
+```
+
+Finally, when you create a Kubernetes Cluster with Azure, AWS, or Google Cloud, you typically get a Registry that allows you to store the images for Kubernetes consumption.
 
 ## Docker Limitations
 
