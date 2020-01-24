@@ -502,12 +502,23 @@ Finally, when you create a Kubernetes Cluster with Azure, AWS, or Google Cloud, 
 
 ## Docker Limitations
 
-While Docker is fun and gets things done, you could see the amount of work we had to do just to run a simple web application.
+While Docker is fun and gets things done, you could see the amount of work we had to do just to run a simple web application:
+- create a network,
+- create a persistent storage (volume),
+- build a container for the database and configure it properly,
+- build a container for the frontend and configure it properly.
+
+When we built the various helloworld versions, we saw we have some downtime during deployment.
 
 All, work was done through the command line. It is not easy to deploy automatically that application.
-After a while, many people started to write stuff to make this happen.
+
+Scaling horizontally is rather tedious and very manual. If the website is a success, we will need more than one container to handle the website workload.
+
+It is quite cumbersome to add new features to the deployed application, like monitoring, encryption, etc.
+
+After a while, many people started to write stuff to make all of this happen.
 
 Even Docker tried it, it is/was called Docker Swarm. This little fellow had its glory days, but in the end, something better than sliced bread was created: Kubernetes!
 
-Kubernetes has competition: []Apache Mesos](https://mesos.apache.org), [Nomad](https://www.nomadproject.io), and others. But, in my opinion, Kubernetes set the bar and won the war, period.
+Kubernetes has competition: [Apache Mesos](https://mesos.apache.org), [Nomad](https://www.nomadproject.io), and others. But, in my opinion, Kubernetes set the bar and won the war, period.
 
