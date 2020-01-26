@@ -72,8 +72,6 @@ To be able to talk to the cluster, via `kubectl`, we need some credentials. With
 az aks get-credentials --resource-group deathstar-jp --name deathstar-k8s
 ```
 
-## Deployments & Pods
-
 Let's check the k8s nodes, so we know also which Kubernetes version we use:  
 
 ```console
@@ -86,6 +84,14 @@ aks-agentpool-23925959-vmss000000   Ready    agent   77m   v1.15.7
 aks-agentpool-23925959-vmss000001   Ready    agent   77m   v1.15.7
 aks-agentpool-23925959-vmss000002   Ready    agent   77m   v1.15.7
 ```
+
+When the time comes, to delete the Kubernetes cluster entirely you simply need to delete the Azure group.
+
+```console
+az group delete --name deathstar-jp --yes --no-wait
+```
+
+## Deployments & Pods
 
 
 During this course, we will use some Docker images from my hub [gildas/helloworld](https://hub.docker.com/repository/docker/gildas/helloworld). You can find the source code of the application on Github at [gildas/helloworld](https://github.com/gildas/helloworld).
@@ -113,7 +119,7 @@ To see what happened recently, you can get the `Events`:
 kubectl get events
 ```
 
-And you can get detailed information about the `Deployment`, `Pod`s:
+And you can get detailed information about the `Deployment`, `Pod`s:  
 ```console
 kubectl describe deployments.apps helloworld
 kubectl describe pods helloworld-58fcfb679-2p8jz
@@ -1054,12 +1060,6 @@ kubectl delete secrets -n istio-system --all
 kubectl delete namespace istio-system
 kubectl delete virtualservices --all
 kubectl delete gateways --all
-```
-
-To delete the Kubernetes cluster entirely (provided you used Azure):
-
-```console
-az group delete --name deathstar-jp --yes --no-wait
 ```
 
 # Food for Thoughts
