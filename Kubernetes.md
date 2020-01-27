@@ -30,18 +30,17 @@ Login your Azure account:
 az login
 ```
 
-And get the locations you can use:
-
+And get the locations you can use:  
 ```console
-az account list-locations
+az account list-locations -o table
 ```
 
-Get the Kubernetes versions available in the region you wish to use (I will use Japan as an example):
-
+Get the Kubernetes versions available in the region you wish to use (I will use Japan as an example):  
 ```console
 az aks get-versions --location 'japan east' -o table
 ```
 
+And create a resource group and your Kubernetes cluster:  
 ```console
 az group create --name deathstar-jp --location japaneast
 
@@ -91,8 +90,11 @@ When the time comes, to delete the Kubernetes cluster entirely you simply need t
 az group delete --name deathstar-jp --yes --no-wait
 ```
 
-## Deployments & Pods
+**Notes:**
+- If you are like me and hate to type `-o table` all the time, you can change the Azure CLI output format with:  
+  `az configure`
 
+## Deployments & Pods
 
 During this course, we will use some Docker images from my hub [gildas/helloworld](https://hub.docker.com/repository/docker/gildas/helloworld). You can find the source code of the application on Github at [gildas/helloworld](https://github.com/gildas/helloworld).
 
@@ -124,6 +126,37 @@ And you can get detailed information about the `Deployment`, `Pod`s:
 kubectl describe deployments.apps helloworld
 kubectl describe pods helloworld-58fcfb679-2p8jz
 ```
+
+## Namespaces
+
+A Kubernetes cluster is sliced into namespaces. To continue with our analogy, they are like a department where our teams live and florish.
+
+There are a few namespaces that are created for you in a fresh cluster:  
+```console
+kubectl get namespaces
+```
+
+```
+NAME              STATUS   AGE
+default           Active   33m
+kube-system       Active   33m
+```
+
+The `default` namespace is where you create your Kubernetes objects by default and the `kube-system` contains everything created by your cloud provider to run the cluster. While you can add (and probably will one day) objects in that namespace, you will need to become a full-blown Jedi... Padawans create stuff in `default` or custom namespaces only.
+
+Depending on the cloud provider more namespaces can appear by default.
+
+You can create your own namespaces very simply:  
+```console
+kubectl create namespace yavin
+```
+
+And delete them with:  
+```console
+kubectl delete namespace yavin
+```
+
+**Caution:** When you delete a namespace all objects within are deleted as well. While it is very useful to "undeploy" an application, it should be used with full understanding of the consequences as there is no "undo".
 
 ## Services
 
@@ -233,8 +266,8 @@ kubectl apply -f https://tinyurl.com/k8s-northwind/00-create-persistentvolumecla
 
 And here is the actual YAML that is applied:  
 ```yaml
-kind: PersistentVolumeClaim
 apiVersion: v1
+kind: PersistentVolumeClaim
 metadata:
   name: mongodb
   labels:
@@ -247,8 +280,31 @@ spec:
       storage: 10Gi
 ```
 
-In the `labels`, we want data we can use to select that object later easily. The `app` we are building is a good example.
-In the `specs` we will ask for a 10Gi volume.
+This is our first YAML about Kubernetes. So, let's spend some time with it (not the YAML language).
+
+Every Kubernetes YAML starts with:  
+- an `apiVersion` (which is at the moment always *v1*),
+- a `kind` that describes the resource we are dealing with,
+- some `metadata` that describes how to identify that resource:  
+  It must have a `name` at least and optionally a `namespace`, some `labels`, and some `annotations`.  
+
+  The `labels` section is very useful to find the resource later on.  
+  If we had a lot of volumes in our cluster, you could find the one we just created by typing (provided you do not have its name):  
+  ```console
+  kubectl get persistentvolumeclaim --selector app=nerthwind
+  kubectl get persistentvolumeclaim -l app=nerthwind
+  ```
+
+  The `selector` is basically `key=value` where `key` is one of the keys under the `labels` and `value` its value.  
+
+  The `annotations` section is used by the implementation code of the resource or to descrive non-identifying information like monitoring, build info, release, analytics data.  
+
+- a `spec` that tells the **state you desire** for that resource.  
+  It is tightly bound to the `kind` of the resource. Its purpose is to describe the **state you desire** the resource to be in. I know, I just repeated myself... So, it must be important...  
+
+  Basically you are not saying, there is a PersistentVolume of 10Gi, but I would like to get a PersistentVolume of 10Gi. You are declaring a desired state that Kubernetes will try to fulfill.
+
+  That explains also why you saw before the pods being created, pending, etc as well as all other resources. That is also why it is easy to scale up, you just changed the desired state to another value and you can see the state of the ecosystem changing accordingly.
 
 To know if it worked, you can check:
 
@@ -278,9 +334,11 @@ An equivalent on Windows PowerShell goes like:
 while(1){ clear ; kubectl get pods ; sleep 1 }
 ```
 
+Persistent Volumes can be of many, many different types, from a simple folder in your desktop (Kubernetes on Docker for Windows/Mac, the venerable [minikube](https://minikube.sigs.k8s.io), the excellent [microk8s](https://microk8s.io)) to vast clusters running on many hardware/software components ([Rook](https://rook.io), [Ceph](https://ceph.io)). The proper storage can even be the reason why you choose a Cloud Provider or another.
+
 ### Deploy the Database
 
-This is done by creating a `Deployment` object. This is a very powerful object as it will create number of `Pods` (replicas) automatically and make sure they run at all times.
+Now that we have our storage, we can deploy the database. This is done by creating a `Deployment` object. This is a very powerful object as it will create number of `Pod`s automatically via `ReplicaSet`s and make sure they run at all times.
 
 ```console
 kubectl apply -f https://tinyurl.com/k8s-northwind/01-create-deployment-backend.yaml
@@ -323,9 +381,30 @@ spec:
           persistentVolumeClaim:
             claimName: mongodb
 ```
-We can check the deployment is working:
 
-```sh
+The `spec` section is the most interesting here:  
+- we are asking for **1** replica (i.e. pod)
+- the `selector` defines how the `Deployment` finds the `Pod`s to manage.
+- the `template` describes how to create the `Pod`s:
+  + their `metadata` with `labels` (so, the `Deployment` can find them later via its `selector`)
+  + their `spec` tells the `Pod` must:
+    - run **1** `container`, where its `image` comes from, its `ports`, and where to mount the volumes.
+    - be attached to some `volumes` through `PersistentVolumeClaims`
+
+There are many other `spec` properties like `restartPolicy`, upgrade `strategy`, `resources` limits (CPU, memory), `nodeSelector` to guarantee a Pod run on given nodes or its affinity (think of GPU enabled nodes and Deep Learning), etc. But, for now, we have enough to play with.
+
+Wathing the deployment happening is very instructive:  
+```console
+watch -n 1 kubectl get events
+```
+
+You can also wait for the deployment to complete before doing anything else:  
+```console
+kubectl rollout status deployment mongodb
+```
+
+After a while, we can check the deployment:  
+```console
 kubectl get deployments
 ```
 ```
@@ -339,7 +418,7 @@ kubectl describe deployment mongodb
 ```yaml
 Name:                   mongodb
 Namespace:              default
-CreationTimestamp:      Mon, 13 May 2019 09:46:35 +0900
+CreationTimestamp:      Mon, 27 Jan 2020 10:52:01 +0900
 Labels:                 app=northwind
                         tier=backend
 Annotations:            deployment.kubernetes.io/revision=1
@@ -385,20 +464,16 @@ In a shell, we need to give an access to the database from the local machine:
 
 ```sh
 kubectl port-forward \
-  $(kubectl get pod -l app=northwind,tier=backend -o jsonpath="{.items[0].metadata.name}") \
+  $(kubectl get pod -l app=northwind,tier=backend -o name) \
   27017:27017
 ```
-For windows users, open a PowerShell session and type this intead:
+For Windows users, open a PowerShell session and type this intead:
 
 ```posh
  kubectl port-forward `
-   (kubectl get pod -l app=northwind,tier=backend -o jsonpath="{.items[0].metadata.name}") `
+   (kubectl get pod -l app=northwind,tier=backend -o name) `
    27017:27017
 ```
-
-Here, note how we get the name of the Pod that runs the database.
-- we query the pods selecting (`-l` or `--selector`) for pods labeled app=northwind and tier=backend
-- then we extract from the results the name of the first match
 
 And, let's upload data:
 
@@ -423,16 +498,16 @@ ForEach {
 
 We can now stop the `port forward`.
 
-There are more advanced ways (that a more Kubernetes spirit), but they are more complex, especially for an introduction to Kubernetes.
+There are more advanced ways, but they are more complex, especially for an introduction to Kubernetes.
 
 ### Create a Service to access the Database
 
-In Kubernetes, Pods and the external world cannot talk to Pods directly. In other words, there is no "route" between pods.
-To receive traffic, Pods need to be paired with a `Service`.
+In Kubernetes, Pods and the external world cannot talk to other Pods directly. In other words, there is no "route" between pods.
+To receive traffic, Pods need to connect through a `Service`.
 
 You can see a `Service` as a proxy, or reverse proxy, that tells others (outside, other pods) "Here is a hostname and a port you can connect to, I will take care of sending your traffic the proper pods".
 
-To simplify, there are mainly 2 types of `Services`: ClusterIP and LoadBalancer. The former is used between pods and the latter for inbound traffic.
+To simplify, there are mainly 3 types of `Services`: ClusterIP, NodePort, and LoadBalancer. The first is used between pods and the third for inbound traffic. The second is a little more complex as it opens a port on the Node that runs the Pods, it is mainly used for object like DaemonSet, kube-system objects.
 
 Now, let's add the internal service for our database:
 
@@ -485,7 +560,7 @@ Session Affinity:  None
 Events:            <none>
 ```
 
-Wait, we never mentioned the pods in there?!? Well, no. We "selected" them (`selector` field) by their labels. This is far more powerful than pointing at a given pod, development:
+Wait, we never mentioned the pods in there?!? Well, no. We "selected" them (the infamous `selector` field) by their labels. This is far more powerful than pointing at a given pod, development:
 - we do not need the exact type of the object that runs the code (yes, there are way more than pods and deployments)
 - we can select versions, environments, etc. the more labels you have, the more flexible you can be.
 - pods that need to talk to the Database do not need to know the backend they will use, where it is, etc only how to access its service. This is called "decoupling"
@@ -571,27 +646,28 @@ kubectl get services
 NAME         TYPE           CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE
 kubernetes   ClusterIP      10.96.0.1       <none>        443/TCP        121d
 mongodb      ClusterIP      10.103.137.61   <none>        27017/TCP      31m
-northwind    LoadBalancer   10.108.117.68   localhost     8080:30572/TCP 6s
+northwind    LoadBalancer   10.108.117.68   <pending>     8080:30572/TCP 6s
 ```
 
-We can see a new LoadBalancer Service that listens on the `localhost`. We would use Kubernetes on AWS, Azure, GCP, the external IP address would be a static IP address on the Internet.
+We can see a new LoadBalancer Service that has no external IP address yet, but it is pending.  
+After a few more moments you get an IP address there. That IP address can be accessed from anywhere!
 
-Now, when you query the REST API of the service, you get stuff:
+Now, when you query the REST API of the service, you get stuff (the actual IP address will vary):
 
 ```
-curl -sSL http://localhost:8080/api/v1/products
+curl -sSL http://52.156.49.252:8080/api/v1/products | jq
 ```
 ```
 [{"_id":"5cd8d2dg56674ef"..... ]
 ```
 
-Note: You can pipe the results in [jq](https://stedolan.github.io/jq), if you have it to see pretty json.
+**Note:** You can pipe the results in [jq](https://stedolan.github.io/jq), if you have it to see pretty json.
 
-On Windows, you can use `iwr http://localhost:8080/api/v1/products` or open that URL in your browser.
+On Windows, you can use `iwr http://52.156.49.252:8080/api/v1/products` or open that URL in your browser.
 
 Don't forget to do a `kubectl logs --follow xxx` on all pods in the website to see its internal logs, so you can see your requests in action.
 
-Finally, open http://localhost:8080/ on your web browser, your fantastic app in Kubernetes will start cranking out results.
+Finally, open http://52.156.49.252:8080/ on your web browser, your fantastic app in Kubernetes will start cranking out results.
 
 ### Scale the website automatically
 
