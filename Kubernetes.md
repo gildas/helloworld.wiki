@@ -18,7 +18,7 @@ If you already have a Microsoft account with Azure credits on it, then you are f
 
 Then go to: https://azure.microsoft.com/en-us/free and click on "Start free". Choose to create a new account with "Create one!". While creating the account, choose "get a new email address". Warning: you will need a valid credit card to create the account. Once done, you get the equivalent of $200 USD for your trial.
 
-## Create a Kubernetes Cluster
+## Creating a Cluster
 
 First we need to create a cluster, I will use my Azure Subscription to do that.  
 But you can use Amazon, Google Cloud, your laptop (Docker for Windows/Mac, microk8s on Ubuntu Linux, etc), your OpenStack.
@@ -184,7 +184,7 @@ We can now get our hello World!:
 curl http://52.155.117.47
 ```
 
-## Scaling
+## Scale
 
 Now, our new service is a phenomenal success, we get customers from all over the world, more importantly, we get an ever increasing amount of webpage hits. Clearly, we cannot cope up with the pace with just one instance (`Pod`).
 
@@ -218,7 +218,7 @@ watch -n 1 kubectl get all
 Note: I was not able to generate enough traffic in my test...
 
 
-## Upgrading
+## Upgrade
 
 Now that we are successful, we started to get some feedback that our webpage is not really appealing... Time to upgrade!
 
@@ -246,7 +246,7 @@ This allows us to "roll back" a version of our `Deployment` if the new version i
 
 This is a simple rollout strategy and more are available (blue/green, red/black, etc) in Kubernetes as well as from third party vendors.
 
-## Graduate to YAML
+# Having Fun like a Pro!
 
 Until now, we did everything manually and it was fun (wasn't it?). But this does not scale when you have to handle thousands of objects and keep track of your actions. The website and database we deployed before in Docker would be a tedious task to deply manually here as well.
 
@@ -264,7 +264,7 @@ kubectl delete service helloworld
 kubectl delete deployment helloworld
 ```
 
-### Create a Persistent Volume
+## Persistent Volumes
 
 The first thing is to create a Volume to host the Northwind Data.
 
@@ -349,7 +349,7 @@ while(1){ clear ; kubectl get pods ; sleep 1 }
 
 Persistent Volumes can be of many, many different types, from a simple folder in your desktop (Kubernetes on Docker for Windows/Mac, the venerable [minikube](https://minikube.sigs.k8s.io), the excellent [microk8s](https://microk8s.io)) to vast clusters running on many hardware/software components ([Rook](https://rook.io), [Ceph](https://ceph.io)). The proper storage can even be the reason why you choose a Cloud Provider or another.
 
-### Deploy the Database
+## Database Deployment
 
 Now that we have our storage, we can deploy the database. This is done by creating a `Deployment` object. This is a very powerful object as it will create number of `Pod`s automatically via `ReplicaSet`s and make sure they run at all times.
 
@@ -469,7 +469,7 @@ Events:
   Normal  ScalingReplicaSet  35m   deployment-controller  Scaled up replica set mongodb-bf8c5ffb9 to 1
 ```
 
-### Initializing the Database
+### Database Initialization
 
 To initialize the database, we will use the same technique we used when working with docker natively.
 
@@ -513,7 +513,7 @@ We can now stop the `port forward`.
 
 There are more advanced ways, but they are more complex, especially for an introduction to Kubernetes.
 
-### Create a Service to access the Database
+## Database Service
 
 In Kubernetes, Pods and the external world cannot talk to other Pods directly. In other words, there is no "route" between pods.
 To receive traffic, Pods need to connect through a `Service`.
@@ -578,7 +578,7 @@ Wait, we never mentioned the pods in there?!? Well, no. We "selected" them (the 
 - we can select versions, environments, etc. the more labels you have, the more flexible you can be.
 - pods that need to talk to the Database do not need to know the backend they will use, where it is, etc only how to access its service. This is called "decoupling"
 
-### Deploy the website
+## Website Deployment
 
 Now, let's create the website deployment:
 
@@ -627,9 +627,7 @@ Here, the main difference resides in `replicas: 2`: we want to run 2 pods upon t
 
 There is also a `env` section to give environment variables to the containers.
 
-### Create a Service to access the website
-
-**TODO:** Review this in the context of Azure.
+## Website Service
 
 As before for the Database, we need to create a `Service` to access the frontend website. This service will be different as it will allow the outside world to use the application. In other words, we need a `LoadBalancer` service...
 
@@ -685,7 +683,7 @@ Don't forget to do a `kubectl logs --follow xxx` on all pods in the website to s
 
 Finally, open http://52.156.49.252/ on your web browser, your fantastic app in Kubernetes will start cranking out results.
 
-### Scale the website automatically
+## Website Auto Scale
 
 We currently use 2 Pods to handle the website. But what if the traffic fluctuates? We might need many more pods early morning and not that many at night, e.g.?
 
@@ -758,15 +756,12 @@ You should see the number of running pods going up during the blast and later do
 ```
 See https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/#support-for-configurable-scaling-behavior
 
-
-
-### Rolling Updates
+## Rolling Updates
 
 The REST API worked fine, but as you could see, the webpage is not looking great.
 Well, guess what, we heard through the grapevine there is a new version of the the Northwind website... Version 0.5.0, so it seems!
 
-We need to roll it out on our Kubernetes cluster... For the sake of this exercise, it is better to keep a shell/PowerShell with a w
-atch on the pods, so we can see the application being updated in real-time.
+We need to roll it out on our Kubernetes cluster... For the sake of this exercise, it is better to keep a shell/PowerShell with a watch on the pods, so we can see the application being updated in real-time. And a webpge that accesses the website regularly.
 
 First, let's check the current version of the website:
 
@@ -800,9 +795,9 @@ kubectl rollout undo deployments/website
 This was a very simple upgrade. Some more complex scenario can be covered like blue/green (gradually send traffic to the new version) or red/black (only one version gets the traffic [Netflix, Istio]) deployments.
 Kubernetes does not support these automatically, but they are still achievable with a few kubectl commands (E.g.: [blue/green deployments](https://www.ianlewis.org/en/bluegreen-deployments-kubernetes)).
 
-## Monitoring with Azure
+## Azure Monitoring
 
-This where Cloud Providers offer a lot of help and tools. One of these areas is monitoring.
+This is where Cloud Providers offer a lot of help and tools. One of these areas is monitoring.
 
 With Azure, we just need to give the `clusterUser` the rights to check on resources:
 
@@ -838,7 +833,7 @@ subjects:
 
 And browse to your https://portal.azure.com inside your Kubernetes service under *Monitoring/Insights* *Monitoring/Metrics*.
 
-## Logging with Azure
+## Azure Logging
 
 Likewise, Azure allows you to read the logs of the running pods directly from the portal.
 
@@ -876,7 +871,7 @@ ContainerLog
 
 It's a bit of work and being used to, but it works like a charm!
 
-# Having way too much fun with Kubernetes
+# Having Way Too Much Fun!
 
 Now that we have covered the basics, we can have even more fun with some advanced topics.
 
@@ -911,9 +906,7 @@ Helm 3.0 was released on Nov 13th and is a vast improvement over 2.x. The bigges
 
 For those in the know, who have used Helm 2.0 series, I strongly encourage you to read the [FAQ](https://helm.sh/docs/faq/) as things are simpler but also different with Helm 3.0.
 
-### Deploying with Helm
-
-First, let's clean up our cluster:
+Now, let's clean up our cluster:
 
 ```console
 kubectl delete horizontalpodautoscalers northwind
@@ -1070,8 +1063,7 @@ kubectl delete crd alertmanagers.monitoring.coreos.com
 
 ## Istio
 
-
-### Get the client CLI
+### CLI Install
 
 Make sure you have the `istioctl` client installed.
 
@@ -1099,7 +1091,7 @@ $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest -URI "https://github
 Expand-Archive -Path "istio-$ISTIO_VERSION.zip" -DestinationPath .
 ```
 
-### Deploy Istio
+### Istio Deployment
 
 Add the Helm Repository for Istio:  
 ```console
@@ -1139,7 +1131,7 @@ We can now access the Grafana dashboard:
 istioctl dashboard grafana
 ```
 
-### Deploy HelloWorld
+### Application Deployment
 
 Let's deploy our Hello World in an Istio environment.
 
@@ -1241,7 +1233,7 @@ kubectl delete gateways --all
 
 ## Weave Scope
 
-To see you Kubernetes cluster in a more graphical environment, there are many tools from the original [Kubernetes Dashboard](https://github.com/kubernetes/dashboard) to more modern tools.
+To see you Kubernetes cluster in a more graphical environment, there are many tools from the original [Kubernetes Dashboard](https://github.com/kubernetes/dashboard) to more modern tools and Cloud Provider very own dashboards.
 
 Here is a nice one, I found out (only) recently:  
 ```console
@@ -1249,7 +1241,7 @@ kubectl apply -f "https://cloud.weave.works/k8s/scope.yaml?k8s-version=$(kubectl
 kubectl port-forward -n weave "$(kubectl get -n weave pod --selector=weave-scope-component=app -o jsonpath='{.items..metadata.name}')" 4040
 ```
 
-We use a `port-forward` here to check the dashboard. This means you access Weave Scope by pointing your browser to http://localhost:4040.
+We can use a `port-forward` here to check the dashboard. This means you access Weave Scope by pointing your browser to http://localhost:4040.
 
 # Food for Thoughts
 
@@ -1264,7 +1256,7 @@ There are many more exciting projects in the Kubernetes world, one of the most a
 
 Horizon? Well....
 
-Just a year ago, it was still a tedious task to install Kubernetes and now it is a breeze. Either in the cloud with people like Amazon, Microsoft, Google, but also smaller power houses like Digital Ocean. Even in Private Cloud like OpenStack or on your own laptop with Docker for Windows/Mac or the amazing microk8s on Linux.
+Just a couple years ago, it was still a tedious task to install Kubernetes and now it is a walk in the park. Either in the cloud with people like Amazon, Microsoft, Google, but also smaller power houses like Digital Ocean. Even in Private Cloud like OpenStack or on your own laptop with Docker for Windows/Mac or the amazing microk8s on Linux.
 
 Kubernetes is becoming ubiquituous and it might get to the point it will actually be invisible and everywhere. We can see this with new, not so new, Amazon Lambda-like services (Function As A Service):
 - https://serverless.com
@@ -1272,27 +1264,3 @@ Kubernetes is becoming ubiquituous and it might get to the point it will actuall
 All areas of computing are touched by this phenomenon. Monitoring, Security, Authentication, Networking, CI/CD, etc. Even higher paradigms are being streamlined: ChatBots, AI (Deep learning), Calculus, etc.
 
 Application Development is changed forever...
-
-# Presentation Notes
-
-Run with `tmux`. Store the following in a tmuxp config:
-- Screen 0: our console
-- Screen 1: 
-  1. Kubernetes Manually:
-    + `watch -n 1 kubectl get pods,deployments,services`
-  2. Istio:
-    + `watch -n 1 kubectl get -n istio pods,deployments,services`
-- Screen 2: Port Forwards:
-  1. Prometheus:
-    + `kubectl port-forward -n monitoring prometheus-prometheus-operator-prometheus-0 9090`
-    + `kubectl port-forward -n monitoring $(kubectl get pods -n monitoring --selector app=grafana -o name) 3000`
-    + `kubectl port-forward -n monitoring alertmanager-prometheus-operator-alertmanager-0 9093`
-  2. Istio:
-    + `istioctl dashboard grafana`
-    + `stioctl dashboard jaeger`
-    + `itioctl dashbaord kiali`
-
-When we are done:  
-```console
-az group delete --name deathstar-jp --yes --no-wait
-```
