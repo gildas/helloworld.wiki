@@ -649,11 +649,9 @@ spec:
     app:  northwind
     tier: frontend
   ports:
-    - port: 8080
+    - port: 80
       targetPort: 3000
 ```
-
-**Note:** if port 80 is already used on your laptop, use another port for the service.
 
 Let's check the services:
 
@@ -673,7 +671,7 @@ After a few more moments you get an IP address there. That IP address can be acc
 Now, when you query the REST API of the service, you get stuff (the actual IP address will vary):
 
 ```
-curl -sSL http://52.156.49.252:8080/api/v1/products | jq
+curl -sSL http://52.156.49.252/api/v1/products | jq
 ```
 ```
 [{"_id":"5cd8d2dg56674ef"..... ]
@@ -681,11 +679,11 @@ curl -sSL http://52.156.49.252:8080/api/v1/products | jq
 
 **Note:** You can pipe the results in [jq](https://stedolan.github.io/jq), if you have it to see pretty json.
 
-On Windows, you can use `iwr http://52.156.49.252:8080/api/v1/products` or open that URL in your browser.
+On Windows, you can use `iwr http://52.156.49.252/api/v1/products` or open that URL in your browser.
 
 Don't forget to do a `kubectl logs --follow xxx` on all pods in the website to see its internal logs, so you can see your requests in action.
 
-Finally, open http://52.156.49.252:8080/ on your web browser, your fantastic app in Kubernetes will start cranking out results.
+Finally, open http://52.156.49.252/ on your web browser, your fantastic app in Kubernetes will start cranking out results.
 
 ### Scale the website automatically
 
@@ -888,7 +886,7 @@ Maintaining a plethora of YAML scripts to deploy and maintain you application is
 
 Some Microsoft folks worked on this and delivered to the Open Source community a Package Manager for Kubernetes: HELM (https://helm.sh)
 
-### Download Helm
+### Downloading Helm
 
 First you need to acquire [Helm](https://helm.sh).
 
@@ -913,7 +911,7 @@ Helm 3.0 was released on Nov 13th and is a vast improvement over 2.x. The bigges
 
 For those in the know, who have used Helm 2.0 series, I strongly encourage you to read the [FAQ](https://helm.sh/docs/faq/) as things are simpler but also different with Helm 3.0.
 
-### Deploy with Helm
+### Deploying with Helm
 
 First, let's clean up our cluster:
 
@@ -926,6 +924,10 @@ kubectl delete deployment mongodb
 ```
 
 Note that we did not destroy the Persistent Volume as we intent to reuse it. Of course, if you would start with helm directly, you would not have it. But, I am lazy...
+
+First, let's deploy the good old helloworld application we deployed manually at first.
+
+Provided you use git, get a clone from https://github.com/gildas/helloworld, or if you have it make sure to do a `git checkout master && git pull`.
 
 Then (from https://github.com/gildas/helloworld), we will install the Helm Chart:  
 ```console
@@ -946,11 +948,39 @@ Once we are done:
 helm uninstall lazy-baboon
 ```
 
+Similarly, the application mongo-northwind has a Helm chart and can be deployed the same way (from the app folder, do a `git checkout chart-0.1.0`):  
+```console
+helm install northwind mongo-northwind/chart/northwind \
+  --set backend.persistence.existingClaim=mongodb
+```
+Remember, we did not delete the Persistent Volume we created before, so we could reuse it!
+
+When the service gets an external IP address, open a browser against it. You should see the "ugly" webpage.
+
+Now, upgrade the Helm release to a new version (git checkout chart-0.2.0):  
+```console
+helm upgrade northwind mongo-northwind/chart/northwind --reuse-values
+```
+
+To get the Helm Charts that are currently released:  
+```console
+helm list
+```
+
 ## Prometheus
 
 Prometheus has become over the years the de facto standard for monitoring in the Kubernetes world. It is in fact part of the [Cloud Native Computing Foundation (CNCF)](https://www.cncf.io/). Like Kubernetes, etc.
 
 Prometheus is a monitoring and alerting platform. It's an open-source project and was written initially by SoundCloud (a Music Streaming provider).
+
+When using Azure, you don't even have to install the Prometheus Operator, Azure Monitor handles that part. You just need to expose the Prometheus endpoint to Azure. See: https://docs.microsoft.com/en-us/azure/azure-monitor/insights/container-insights-prometheus-integration.
+
+To expose the MongoDB metrics to Azure Metrics, you can use a Helm Chart:  
+```console
+helm upgrade --install northwind-monitor stable/prometheus-mongodb-exporter \
+  --set serviceMonitor.enabled=false \
+  --set mongodb.uri=mongodb://northwind-db
+```
 
 Prometheus has been bundled into Helm Charts to make its deployment easier.  
 First, we need to deploy the Prometheus Custom Resource Definitions (new Kubernetes Objects):  
