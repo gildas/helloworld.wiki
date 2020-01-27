@@ -205,13 +205,18 @@ This is called static scaling, since we were the ones to decide we need more `Po
 kubectl autoscale deployment helloworld  --min 2 --max 10 --cpu-percent 50
 ```
 
-To see the autoscaler in action, we can fake traffic like this:  
+To see the autoscaler in action, we need to flood the website with requests... Here is a container to do so:  
 ```console
-kubectl run --rm -it --generator run-pod/v1 --image busybox load-generator /bin/sh -- -c \
-  "while true; do wget -q -O- http://helloworld.default.svc.cluster.local > /dev/null; done"
+docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R2000 http://52.155.117.47:8080
+```
+
+ And watch both the pods and the hpa:  
+```console
+watch -n 1 kubectl get all
 ```
 
 Note: I was not able to generate enough traffic in my test...
+
 
 ## Upgrading
 
@@ -732,7 +737,7 @@ docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R2000 http://52.156.49.252:8080
 ```
  And watch both the pods and the hpa:  
 ```console
-watch -n 1 kubectl get hpa northwind
+watch -n 1 kubectl get all -l app=northwind,tier=frontend
 ```
 
 You should see the number of running pods going up during the blast and later down after (that takes a few minutes).
@@ -769,7 +774,7 @@ Now let's update the version we want for the deployment:
 
 ```sh
 kubectl set image deployment/website \
-  website=gildas/mongo-northwind:0.5.0
+  website=gildas/mongo-northwind:0.5.1
 ```
 
 As soon as we hit enter, we can see new pods being created with the new version, and the old ones being terminated when it is safe enough.
@@ -788,6 +793,67 @@ kubectl rollout undo deployments/website
 
 This was a very simple upgrade. Some more complex scenario can be covered like blue/green (gradually send traffic to the new version) or red/black (only one version gets the traffic [Netflix, Istio]) deployments.
 Kubernetes does not support these automatically, but they are still achievable with a few kubectl commands (E.g.: [blue/green deployments](https://www.ianlewis.org/en/bluegreen-deployments-kubernetes)).
+
+## Monitoring with Azure
+
+This where Cloud Providers offer a lot of help and tools. One of these areas is monitoring.
+
+With Azure, we just need to give the `clusterUser` the rights to check on resources:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    name: containerHealth-log-reader
+rules:
+    - apiGroups: ["", "metrics.k8s.io", "extensions", "apps"]
+      resources:
+         - "pods/log"
+         - "events"
+         - "nodes"
+         - "pods"
+         - "deployments"
+         - "replicasets"
+      verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+    name: containerHealth-read-logs-global
+roleRef:
+    kind: ClusterRole
+    name: containerHealth-log-reader
+    apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: User
+  name: clusterUser
+  apiGroup: rbac.authorization.k8s.io
+```
+
+And browse to your https://portal.azure.com inside your Kubernetes service under *Monitoring/Insights* *Monitoring/Metrics*.
+
+## Logging with Azure
+
+Likewise, Azure allows you to read the logs of the running pods directly from the portal.
+
+Browse to your https://portal.azure.com inside your Kubernetes service under *Monitoring/Insights* and select *Containers*, select the one you want, `website` for example, and choose *View live data*.
+
+You will see the logs there. Magic...
+
+Here is an example of an Insight Query:
+
+```
+KubePodInventory
+| project ContainerID , Namespace , PodStatus , PodLabelJSON = parsejson(PodLabel) 
+| where Namespace == "default" 
+| where PodLabelJSON[0]["tier"] == "frontend"
+| where PodStatus == "Running" 
+| join (ContainerLog) on ContainerID 
+| project TimeGenerated , LogEntry 
+| order by TimeGenerated desc 
+```
+
+It's a bit of work and being used to, but it works like a charm!
 
 ### Bonus: Configure the Dashboard
 
