@@ -1,5 +1,3 @@
-# Food for Thoughts
-
 There are many more exciting projects in the Kubernetes world, one of the most active community on the planet:
 
 - [Knative](https://cloud.google.com/knative), build and run serverless applications

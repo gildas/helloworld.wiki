@@ -14,7 +14,7 @@
     * [Docker Limitations](./Docker#docker-limitations)
   * [Kubernetes](./Kubernetes)
     * [Having More Fun!](https://github.com/gildas/helloworld/wiki/Kubernetes#having-more-fun-with-kubernetes)
-      * [Create a Cluster](./Kubernetes#create-a-cluster)
+      * [Cluster Creation](./Kubernetes#cluster-creation)
       * [Deployments & Pods](https://github.com/gildas/helloworld/wiki/Kubernetes#deployments--pods)
       * [Namespaces](https://github.com/gildas/helloworld/wiki/Kubernetes#namespaces)
       * [Services](https://github.com/gildas/helloworld/wiki/Kubernetes#services)

@@ -1,6 +1,6 @@
 This wiki is the Hands-on content of a presentation I gave to GENESYS PureTech Japan and at the APAC Partner Conference 2020 in Bangkok.
 
-After the PowerPoint Presentation, the idea was to see things in action...
+After some General Introduction, the idea is/was to see things in action...
 
 First, we will use Docker and deploy some applications manually to get our feet wet.  
 We will even build our own Docker images!

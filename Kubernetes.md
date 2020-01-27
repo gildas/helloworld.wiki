@@ -18,7 +18,7 @@ If you already have a Microsoft account with Azure credits on it, then you are f
 
 Then go to: https://azure.microsoft.com/en-us/free and click on "Start free". Choose to create a new account with "Create one!". While creating the account, choose "get a new email address". Warning: you will need a valid credit card to create the account. Once done, you get the equivalent of $200 USD for your trial.
 
-## Creating a Cluster
+## Cluster Creation
 
 First we need to create a cluster, I will use my Azure Subscription to do that.  
 But you can use Amazon, Google Cloud, your laptop (Docker for Windows/Mac, microk8s on Ubuntu Linux, etc), your OpenStack.

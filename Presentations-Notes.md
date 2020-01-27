@@ -1,5 +1,3 @@
-# Presentation Notes
-
 Run with `tmux`. Store the following in a tmuxp config:
 - Screen 0: our console
 - Screen 1: 
