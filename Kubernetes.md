@@ -256,6 +256,14 @@ So, we will deploy the very same application, but using Kubernetes declarative w
 
 Since we already know what we would need thanks to our learning experience with Docker and previously with the hello-world on Kubernetes, know what we should build and in what order.
 
+But before we deploy this new application, let's clean the previous one:
+
+```console
+kubectl delete horizontalpodautoscalers helloworld
+kubectl delete service helloworld
+kubectl delete deployment helloworld
+```
+
 ### Create a Persistent Volume
 
 The first thing is to create a Volume to host the Northwind Data.
@@ -853,70 +861,26 @@ KubePodInventory
 | order by TimeGenerated desc 
 ```
 
+And if you know the details of the LogEntry, you can even get a nicer view:  
+```
+KubePodInventory
+| project ContainerID , Namespace , PodName=Name , PodStatus , PodLabelJSON = parsejson(PodLabel) 
+| where Namespace == "default" 
+| where PodLabelJSON[0]["tier"] == "frontend"
+| where PodStatus == "Running" 
+| join (
+ContainerLog 
+| project TimeGenerated , ContainerID, LogEntry, LogEntryJSON = parsejson(LogEntry)
+) on ContainerID 
+| project TimeGenerated, PodName, Topic=LogEntryJSON["topic"], Scope=LogEntryJSON["scope"], Level=LogEntryJSON["level"], Message=LogEntryJSON["msg"], LogEntry
+| order by TimeGenerated desc 
+```
+
 It's a bit of work and being used to, but it works like a charm!
-
-### Bonus: Configure the Dashboard
-
-While I am a huge fan of command line interfaces, well, others would prefer UI to manage their Kubernetes cluster.
-
-This is done very simply by applying some yaml script from Kubernetes.io themselves:
-
-```sh
-kubectl apply -f https://raw.githubusercontent.com/kubernetes/dashboard/master/aio/deploy/recommended/kubernetes-dashboard.yaml
-```
-
-Then create a user to connect to the dashboard:
-And give that user some rights to use the dashboard and Kubernetes:
-```console
-kubectl apply -f https://tinyurl.com/k8s-northwind/06-create-dashboard-admin.yaml
-kubectl apply -f https://tinyurl.com/k8s-northwind/07-create-dashboard-admin-role.yaml
-```
-
-And here is the actual YAML that is applied:  
-```yaml
-kind: ServiceAccount
-apiVersion: v1
-metadata:
-  name: admin-user
-  namespace: kube-system
----
-kind: ClusterRoleBinding
-apiVersion: rbac.authorization.k8s.io/v1
-metadata:
-  name: admin-user
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: cluster-admin
-subjects:
-- kind: ServiceAccount
-  name: admin-user
-  namespace: kube-system
-```
-
-You will need a *Token* to authenticate with the Dashboard. To retrieve the Token of the generated admin user:
-
-```sh
-kubectl -n kube-system describe \
-  secret $(kubectl -n kube-system get secret | grep admin-user | awk '{print $1}') | \
-  awk '/^token:/{print $2}'
-```
-
-On MacOS, you can pipe the result into `pbcopy`.
 
 # Having way too much fun with Kubernetes
 
-## Weave Scope
-
-To see you Kubernetes cluster in a more graphical environment, there are many tools from the original [Kubernetes Dashboard](https://github.com/kubernetes/dashboard) to more modern tools.
-
-Here is a nice one, I found out (only) recently:  
-```console
-kubectl apply -f "https://cloud.weave.works/k8s/scope.yaml?k8s-version=$(kubectl version | base64 | tr -d '\n')"
-kubectl port-forward -n weave "$(kubectl get -n weave pod --selector=weave-scope-component=app -o jsonpath='{.items..metadata.name}')" 4040
-```
-
-We use a `port-forward` here to check the dashboard. This means you access Weave Scope by pointing your browser to http://localhost:4040.
+Now that we have covered the basics, we can have even more fun with some advanced topics.
 
 ## HELM
 
@@ -954,10 +918,14 @@ For those in the know, who have used Helm 2.0 series, I strongly encourage you t
 First, let's clean up our cluster:
 
 ```console
-kubectl delete horizontalpodautoscalers helloworld
-kubectl delete service helloworld
-kubectl delete deployment helloworld
+kubectl delete horizontalpodautoscalers northwind
+kubectl delete service northwind
+kubectl delete deployment website
+kubectl delete service mongodb
+kubectl delete deployment mongodb
 ```
+
+Note that we did not destroy the Persistent Volume as we intent to reuse it. Of course, if you would start with helm directly, you would not have it. But, I am lazy...
 
 Then (from https://github.com/gildas/helloworld), we will install the Helm Chart:  
 ```console
@@ -1240,6 +1208,18 @@ kubectl delete namespace istio-system
 kubectl delete virtualservices --all
 kubectl delete gateways --all
 ```
+
+## Weave Scope
+
+To see you Kubernetes cluster in a more graphical environment, there are many tools from the original [Kubernetes Dashboard](https://github.com/kubernetes/dashboard) to more modern tools.
+
+Here is a nice one, I found out (only) recently:  
+```console
+kubectl apply -f "https://cloud.weave.works/k8s/scope.yaml?k8s-version=$(kubectl version | base64 | tr -d '\n')"
+kubectl port-forward -n weave "$(kubectl get -n weave pod --selector=weave-scope-component=app -o jsonpath='{.items..metadata.name}')" 4040
+```
+
+We use a `port-forward` here to check the dashboard. This means you access Weave Scope by pointing your browser to http://localhost:4040.
 
 # Food for Thoughts
 
