@@ -603,6 +603,11 @@ spec:
           ports:
             - containerPort: 3000
               protocol: TCP
+          resources:
+            requests:
+              cpu: 200m
+            limits:
+              cpu: 500m
 ```
 
 Here, the main difference resides in `replicas: 2`: we want to run 2 pods upon the creation of the deployment.
@@ -685,7 +690,7 @@ kubectl apply -f https://tinyurl.com/k8s-northwind/05-create-hpa-frontend.yaml
 And here is the actual YAML that is applied:  
 ```yaml
 kind: HorizontalPodAutoscaler
-apiVersion: autoscaling/v2beta1
+apiVersion: autoscaling/v2beta2
 metadata:
   name: northwind
   labels:
@@ -706,11 +711,43 @@ spec:
 
 There is also a very quick way to add an `HorizontalPodAutoscaler`:
 
-```sh
+```console
 kubectl autoscale deployment website --min=2 --max=5 --cpu-percent=50
 ```
 
 But the command line, as usual, is more limited than YAML descriptions.
+
+For the Autoscaler to work, the pods (via the Deployment) must have a resource section in the `spec`:  
+```yaml
+          resources:
+            requests:
+              cpu: 200m
+            limits:
+              cpu: 500m
+```
+
+To see the hpa in action, we need to flood the website with requests... Here is a container to do so:  
+```console
+docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R2000 http://52.156.49.252:8080
+```
+ And watch both the pods and the hpa:  
+```console
+watch -n 1 kubectl get hpa northwind
+```
+
+You should see the number of running pods going up during the blast and later down after (that takes a few minutes).
+
+**Note:** Starting Kubernetest 1.17, you can set the time it takes to detect the need to scale up/down in the hpa:  
+```yaml
+  behavior:
+    scaleup:
+      stabilizationWindowSeconds: 60
+    scaledown:
+      stabilizationWindowSeconds: 60
+```
+See https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/#support-for-configurable-scaling-behavior
+
+
 
 ### Rolling Updates
 
