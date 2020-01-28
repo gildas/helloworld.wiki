@@ -927,7 +927,7 @@ Then (from https://github.com/gildas/helloworld), we will install the Helm Chart
 helm install chart/helloworld --generate-name
 ```
 
-If you do not want to let Helm choose a release name, you can force it with the `--name` option.
+By default you are supposed to provide a release name.
 
 Helm will make upgrades, installations, and uninstallations a lot easier as many times, the action is done via one-liners.
 
@@ -1063,6 +1063,8 @@ kubectl delete crd alertmanagers.monitoring.coreos.com
 
 ## Istio
 
+[Istio](https://istio.io) covers the tedious tasks of connecting services to each other (service mesh) in a secure fashion (handling all the mTLS and such for us), easing deployment upgrades, and adding controlability and observability.
+
 ### CLI Install
 
 Make sure you have the `istioctl` client installed.
@@ -1077,13 +1079,24 @@ sudo install -m0755 -p -t /usr/local/bin bin/istioctl
 On MacOS:  
 ```console
 brew install istioctl
-istioctl collateral --zsh -o ~/.config/zsh/completion/external/src
+```
+
+If you use ZSH for your shell you might want to install istio's command completion (change the output folder to where you put your completion scripts):  
+```console
+istioctl collateral --zsh -o ~/completion
+source ~/completions/istioctl.zsh
+```
+
+If you use BASH for your shell you might want to install istio's command completion (change the output folder to where you put your completion scripts):  
+```console
+istioctl collateral --bash -o ~/completion
+source ~/completions/istioctl.bash
 ```
 
 On Windows:  
 ```posh
 # Specify the Istio version that will be leveraged throughout these instructions
-$ISTIO_VERSION="1.3.5"
+$ISTIO_VERSION="1.4.3"
 
 # Enforce TLS 1.2
 [Net.ServicePointManager]::SecurityProtocol = "tls12"
@@ -1091,71 +1104,105 @@ $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest -URI "https://github
 Expand-Archive -Path "istio-$ISTIO_VERSION.zip" -DestinationPath .
 ```
 
-### Istio Deployment
+### Preflight tasks
 
-Add the Helm Repository for Istio:  
+First, we need a Namespace for Istio:  
 ```console
-helm repo add istio.io https://storage.googleapis.com/istio-release/releases/1.3.5/charts/
-helm repo update
+lubectl create namespace istio-system --save-config
 ```
 
-Then deploy the Helm Chart for Istio Custom Resource Definitions:  
-```console
-helm install istio.io/istio-init --name istio-init --namespace istio-system
-```
-
-Now, we need to prepare some credentials for both Grafana and Kiali (Service Mesh Observability).  
+Then, let's create web credentials for Grafana and Kiali and store them in Kubernetes Secrets:  
 ```console
 kubectl create secret generic -n istio-system grafana \
   --from-literal username=grafana \
-  --from-literal passphrase=password
+  --from-literal passphrase=grafana
+```
 
+```console
 kubectl create secret generic -n istio-system kiali \
   --from-literal username=kiali \
-  --from-literal passphrase=password
+  --from-literal passphrase=kiali
 ```
 
-Finally, deploy The Istio Helm Chart:  
+Of course, in production, you would choose secure passwords, right?!?
+
+### Istio Deployment
+
+Now, we will configure Istio for Azure AKS (save that YAML somewhere):  
+```yaml
+apiVersion: install.istio.io/v1alpha2
+kind: IstioControlPlane
+spec:
+  # Use the default profile as the base
+  # More details at: https://istio.io/docs/setup/additional-setup/config-profiles/
+  profile: default
+  values:
+    global:
+      # Ensure that the Istio pods are only scheduled to run on Linux nodes
+      defaultNodeSelector:
+        beta.kubernetes.io/os: linux
+      # Enable mutual TLS for the control plane
+      controlPlaneSecurityEnabled: true
+      mtls:
+        # Require all service to service communication to have mtls
+        enabled: false
+    grafana:
+      # Enable Grafana deployment for analytics and monitoring dashboards
+      enabled: true
+      security:
+        # Enable authentication for Grafana
+        enabled: true
+    kiali:
+      # Enable the Kiali deployment for a service mesh observability dashboard
+      enabled: true
+    tracing:
+      # Enable the Jaeger deployment for tracing
+      enabled: true
+```
+
+And apply it:  
 ```console
-helm install istio.io/istio --name istio --namespace istio-system --version 1.3.5 \
-  --set global.controlPlaneSecurityEnabled=true \
-  --set global.mtls.enabled=true \
-  --set grafana.enabled=true --set grafana.security.enabled=true \
-  --set tracing.enabled=true \
-  --set kiali.enabled=true \
-  --set global.defaultNodeSelector."beta\.kubernetes\.io/os"=linux
+istioctl manifest apply -f istio.aks.yaml --logtostderr
 ```
 
-We can now access the Grafana dashboard:
+It should not take very long before all the Pods and Services are created (remember to watch the namespace with `watch -n 1 kubectl get all --namespace istio-system`).
+
+We can check all the services that were created:  
+```console
+kubectl get services --namespace istio-system
+```
+
+We can see Istio installed itself (istio-*) and a few other services like Prometheus (metrics/monitoring), Grafana (metrics UI), Kiali (Mesh Dashboard), Jaeger/tracing/zipkin (Tracing services).
+
+You can also see (after a few minutes) the Service `istio-gateway` has an external IP address. This is the main entry point of your apps.
+
+
+We can now access the Grafana dashboard (open a separate shell):
 ```console
 istioctl dashboard grafana
 ```
+
+Similarly, you can open the dashboards for `prometheus`, `jaeger`, `kiali`, even the `Envoy` proxies running as sidecars in Pods.
 
 ### Application Deployment
 
 Let's deploy our Hello World in an Istio environment.
 
-First, we will tell the *default* namespace to let Istio create extra stuff automatically:  
+First, we will create a new namespace and let Istio create extra stuff automatically:  
 ```console
-kubectl label namespace default istio-injection=enabled
+kubectl create namespace istio-helloworld
+kubectl label  namespace istio-helloworld istio-injection=enabled
 ```
 
 And we deploy our amazing application, just the way we did before:  
 ```console
-helm install chart/helloword
+helm install helloworld chart/helloword --namespace istio-helloworld --set service.type=ClusterIP
 ```
 
-If you are watching the pods, this time you will see they went through an intialization phase and each pod now has 2 containers running: the application and the istio-proxy (sidecar):  
+If you are watching the pods (and you should!), this time you will see they went through an intialization phase and each pod now has 2 containers running: the application and the istio-proxy (sidecar):  
 
 ```console
 kubectl describe pod lazy-wompa-helloworld-6cc45c754f-dp622
-```
-
-Let's check the application works as designed:
-```console
-RELEASE=$(helm ls --output json | jq -r '.Releases[] | select(.Chart | contains("helloworld")) | .Name')
-kubectl run --rm -it --generator run-pod/v1 --image busybox load-generator /bin/sh -- -c \
-  "wget -q -O- http://${RELEASE}-helloworld.default.svc.cluster.local"
 ```
 
 Now, we need to add an Istio Gateway and an Istio Virtual Service:
@@ -1165,6 +1212,7 @@ apiVersion: networking.istio.io/v1alpha3
 kind: Gateway
 metadata:
   name: helloworld-gateway
+  namespace: istio-helloworld
 spec:
   selector:
     istio: ingressgateway # use istio default controller
@@ -1180,6 +1228,7 @@ apiVersion: networking.istio.io/v1alpha3
 kind: VirtualService
 metadata:
   name: helloworld
+  namespace: istio-helloworld
 spec:
   hosts:
   - "*"
@@ -1191,20 +1240,22 @@ spec:
         exact: /
     route:
     - destination:
-        host: ${RELEASE}-helloworld
+        host: helloworld
         port:
-          number: 3000
+          number: 80
 EOF
 ```
 
-Let's get the Istio Ingress:  
+Let's get the Istio Ingress External IP address:  
 ```console
-kubectl get service -n istio-system istio-ingressgateway
+INGRESS=$(kubectl get service -n istio-system istio-ingressgateway \
+  -o jsonpath='{.status.loadBalancer.ingress[0].ip}' \
+)
 ```
 
 And get the webpage:
 ```console
-curl http://1.2.3.4
+curl http://$INGRESS
 ```
 
 Although it looks exactly the same as before, under the hood, it is very different. The HTTP request  
@@ -1219,16 +1270,9 @@ Although it looks exactly the same as before, under the hood, it is very differe
 
 A lot was done for you *automagically*!
 
-### Cleaning
-
+Let's generate some traffic and look at Kiali and Grafana:  
 ```console
-helm uninstall $RELEASE
-helm uninstall istio
-helm uninstall istio-init
-kubectl delete secrets -n istio-system --all
-kubectl delete namespace istio-system
-kubectl delete virtualservices --all
-kubectl delete gateways --all
+docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R200 http://$INGRESS
 ```
 
 ## Weave Scope
