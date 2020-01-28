@@ -346,7 +346,7 @@ On PowerShell, install the Watch-Command Module before using it:
 Install-Module Watch -Scope CurrentUser
 ```
 
-An equivalent on Windows PowerShell goes like:
+Or, an equivalent on Windows PowerShell goes like:
 ```posh
 while(1){ clear ; kubectl get pods ; sleep 1 }
 ```
