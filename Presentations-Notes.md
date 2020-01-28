@@ -17,5 +17,12 @@ Run with `tmux`. Store the following in a tmuxp config:
 
 When we are done:  
 ```console
-az group delete --name puretech-jp --yes --no-wait
+az group delete --name deathstar-jp --yes --no-wait
+```
+
+On Windows 10, to be able to use `Invoke-WebRequest` (or `iwr`) easily:  
+```posh
+$keyPath = 'Registry::HKEY_LOCAL_MACHINE\Software\Policies\Microsoft\Internet Explorer\Main'
+if (!(Test-Path $keyPath)) { New-Item $keyPath -Force | Out-Null }
+Set-ItemProperty -Path $keyPath -Name "DisableFirstRunCustomize" -Value 1
 ```

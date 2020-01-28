@@ -341,8 +341,12 @@ Note: On Unix, you can open a shell and query for the events regularly, like a d
 watch -n 1 kubectl get events
 ```
 
-An equivalent on Windows PowerShell goes like:
+On PowerShell, install the Watch-Command Module before using it:  
+```posh
+Install-Module Watch -Scope CurrentUser
+```
 
+An equivalent on Windows PowerShell goes like:
 ```posh
 while(1){ clear ; kubectl get pods ; sleep 1 }
 ```
@@ -666,13 +670,17 @@ northwind    LoadBalancer   10.108.117.68   <pending>     8080:30572/TCP 6s
 We can see a new LoadBalancer Service that has no external IP address yet, but it is pending.  
 After a few more moments you get an IP address there. That IP address can be accessed from anywhere!
 
-Now, when you query the REST API of the service, you get stuff (the actual IP address will vary):
-
+Now, when you query the REST API of the service, you get stuff (the actual IP address will vary):  
 ```
 curl -sSL http://52.156.49.252/api/v1/products | jq
 ```
 ```
 [{"_id":"5cd8d2dg56674ef"..... ]
+```
+
+On Windows, with PowerShell:  
+```
+irm http://52.156.49.252/api/v1/products
 ```
 
 **Note:** You can pipe the results in [jq](https://stedolan.github.io/jq), if you have it to see pretty json.

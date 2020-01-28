@@ -244,6 +244,13 @@ curl -sSL https://tinyurl.com/northwind-db | \
 docker exec -i db mongoimport -d Northwind -c categories --type csv --headerline
 ```
 
+On Windows, with PowerShell:  
+```posh
+iwr https://tinyurl.com/northwind-db | `
+docker exec -i db mongoimport -d Northwind -c categories --type csv --headerline
+```
+
+
 (The TinyURL is a shortcut for https://raw.githubusercontent.com/tmcnab/northwind-mongo/master/categories.csv )
 
 And Query it:  
@@ -334,6 +341,11 @@ You can now browse http://localhost:3000 and see the magic in action.
 You can even query the database via a REST API:
 ```console
 curl -sSL http://localhost:3000/api/v1/products | jq
+```
+
+On Windows, with PowerShell:  
+```console
+irm http://localhost:3000/api/v1/products
 ```
 
 Don't forget to have a look at the website logs:
