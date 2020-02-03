@@ -1299,11 +1299,9 @@ spec:
   - name: production
     labels:
       app.kubernetes.io/version: 0.0.1
-      helm.sh/chart: northwind-0.1.0
   - name: development
     labels:
       app.kubernetes.io/version: 0.5.1
-      helm.sh/chart: northwind-0.2.0
 ```
 
 The Istio `VirtualService` also needs to be updated correctly to reflect the current version:  
