@@ -1198,19 +1198,21 @@ Let's deploy our Hello World in an Istio environment.
 
 First, we will create a new namespace and let Istio create extra stuff automatically:  
 ```console
-kubectl create namespace istio-helloworld
-kubectl label  namespace istio-helloworld istio-injection=enabled
+kubectl create namespace northwind
+kubectl label  namespace northwind istio-injection=enabled
 ```
 
-And we deploy our amazing application, just the way we did before:  
+And we deploy our amazing Northwind application, just the way we did before, with an old version first:  
 ```console
-helm install helloworld chart/helloword --namespace istio-helloworld --set service.type=ClusterIP
+cd mongo-northwind
+git checkout chat-0.1.0
+helm install northwind chart/northwind --namespace northwind --set frontend.service.type=ClusterIP
 ```
 
 If you are watching the pods (and you should!), this time you will see they went through an intialization phase and each pod now has 2 containers running: the application and the istio-proxy (sidecar):  
 
 ```console
-kubectl describe pod lazy-wompa-helloworld-6cc45c754f-dp622
+kubectl describe pod -n northwind northwind-6cc45c754f-dp622
 ```
 
 Now, we need to add an Istio Gateway and an Istio Virtual Service:
@@ -1219,8 +1221,8 @@ kubectl apply -f- <<EOF
 apiVersion: networking.istio.io/v1alpha3
 kind: Gateway
 metadata:
-  name: helloworld-gateway
-  namespace: istio-helloworld
+  name: northwind-gateway
+  namespace: northwind
 spec:
   selector:
     istio: ingressgateway # use istio default controller
@@ -1235,22 +1237,20 @@ spec:
 apiVersion: networking.istio.io/v1alpha3
 kind: VirtualService
 metadata:
-  name: helloworld
-  namespace: istio-helloworld
+  name: northwind
+  namespace: northwind
 spec:
   hosts:
   - "*"
   gateways:
-  - helloworld-gateway
+  - northwind-gateway
   http:
   - match:
     - uri:
         exact: /
     route:
     - destination:
-        host: helloworld
-        port:
-          number: 80
+        host: northwind
 EOF
 ```
 
@@ -1281,6 +1281,52 @@ A lot was done for you *automagically*!
 Let's generate some traffic and look at Kiali and Grafana:  
 ```console
 docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R200 http://$INGRESS
+```
+
+### Blue-Green Upgrade
+
+To be able to deploy upgrades simply, Istio must be made aware of the versions that exist currently, this is done in `DestinationRule` objects:  
+```yaml
+apiVersion: networking.istio.io/v1alpha3
+kind: DestinationRule
+metadata:
+  annotations:
+  name: northwind
+  namespace: northwind
+spec:
+  host: northwind
+  subsets:
+  - name: production
+    labels:
+      app.kubernetes.io/version: 0.0.1
+      helm.sh/chart: northwind-0.1.0
+  - name: development
+    labels:
+      app.kubernetes.io/version: 0.5.1
+      helm.sh/chart: northwind-0.2.0
+```
+
+The Istio `VirtualService` also needs to be updated correctly to reflect the current version:  
+```yaml
+apiVersion: networking.istio.io/v1alpha3
+kind: VirtualService
+metadata:
+  name: northwind
+  namespace: northwind
+spec:
+  hosts:
+  - "*"
+  gateways:
+  - northwind-gateway
+  http:
+  - match:
+    - uri:
+        exact: /
+    route:
+    - destination:
+        host: northwind
+        subset: production
+EOF
 ```
 
 ## Weave Scope
