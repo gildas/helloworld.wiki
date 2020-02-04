@@ -264,6 +264,13 @@ kubectl delete service helloworld
 kubectl delete deployment helloworld
 ```
 
+Then, we should get the Kubernetes deployment scripts (they are actually stored on the same repository as the application), by clone the repository:  
+```console
+git clone https::/github.com/gildas/mongo-northwind.git
+cd mongo-northwind
+git checkout v0.0.1
+```
+
 ## Persistent Volumes
 
 The first thing is to create a Volume to host the Northwind Data.
@@ -274,7 +281,7 @@ Because there is not only one type of volume, like in Docker, but there are many
 You can deploy the YAML like this:  
 
 ```console
-kubectl apply -f https://tinyurl.com/k8s-northwind/00-create-persistentvolumeclaim.yaml
+kubectl apply -f k8s/00-create-persistentvolumeclaim.yaml
 ```
 
 And here is the actual YAML that is applied:  
@@ -358,7 +365,7 @@ Persistent Volumes can be of many, many different types, from a simple folder in
 Now that we have our storage, we can deploy the database. This is done by creating a `Deployment` object. This is a very powerful object as it will create number of `Pod`s automatically via `ReplicaSet`s and make sure they run at all times.
 
 ```console
-kubectl apply -f https://tinyurl.com/k8s-northwind/01-create-deployment-backend.yaml
+kubectl apply -f k8s/01-create-deployment-backend.yaml
 ```
 
 And here is the actual YAML that is applied:  
@@ -529,7 +536,7 @@ To simplify, there are mainly 3 types of `Services`: ClusterIP, NodePort, and Lo
 Now, let's add the internal service for our database:
 
 ```console
-kubectl apply -f https://tinyurl.com/k8s-northwind/02-create-service-backend.yaml
+kubectl apply -f k8s/02-create-service-backend.yaml
 ```
 
 And here is the actual YAML that is applied:  
@@ -587,7 +594,7 @@ Wait, we never mentioned the pods in there?!? Well, no. We "selected" them (the 
 Now, let's create the website deployment:
 
 ```console
-kubectl apply -f https://tinyurl.com/k8s-northwind/03-create-deployment-frontend.yaml
+kubectl apply -f k8s/03-create-deployment-frontend.yaml
 ```
 
 ```yaml
@@ -636,7 +643,7 @@ There is also a `env` section to give environment variables to the containers.
 As before for the Database, we need to create a `Service` to access the frontend website. This service will be different as it will allow the outside world to use the application. In other words, we need a `LoadBalancer` service...
 
 ```console
-kubectl apply -f https://tinyurl.com/k8s-northwind/04-create-service-frontend.yaml
+kubectl apply -f k8s/04-create-service-frontend.yaml
 ```
 
 And here is the actual YAML that is applied:  
@@ -701,7 +708,7 @@ It is an object that will monitor some resources of the pods that implement a gi
 
 Let's add one for our website:  
 ```console
-kubectl apply -f https://tinyurl.com/k8s-northwind/05-create-hpa-frontend.yaml
+kubectl apply -f k8s/05-create-hpa-frontend.yaml
 ```
 
 And here is the actual YAML that is applied:  
@@ -798,6 +805,11 @@ If something went wrong, like bugs in the new version or you mistyped the versio
 
 ```sh
 kubectl rollout undo deployments/website
+```
+
+Just to make sure our local repository is up-to-date, we should get back on the master branch:  
+```sh
+git checkout master
 ```
 
 This was a very simple upgrade. Some more complex scenario can be covered like blue/green (gradually send traffic to the new version) or red/black (only one version gets the traffic [Netflix, Istio]) deployments.
@@ -1180,7 +1192,7 @@ We can check all the services that were created:
 kubectl get services --namespace istio-system
 ```
 
-We can see Istio installed itself (istio-*) and a few other services like Prometheus (metrics/monitoring), Grafana (metrics UI), Kiali (Mesh Dashboard), Jaeger/tracing/zipkin (Tracing services).
+We can see Istio installed itself (`istio-*`) and a few other services like Prometheus (metrics/monitoring), Grafana (metrics UI), Kiali (Mesh Dashboard), Jaeger/tracing/zipkin (Tracing services).
 
 You can also see (after a few minutes) the Service `istio-gateway` has an external IP address. This is the main entry point of your apps.
 
@@ -1205,8 +1217,10 @@ kubectl label  namespace northwind istio-injection=enabled
 And we deploy our amazing Northwind application, just the way we did before, with an old version first:  
 ```console
 cd mongo-northwind
-git checkout chat-0.1.0
-helm install northwind chart/northwind --namespace northwind --set frontend.service.type=ClusterIP
+git checkout chart-v0.1.0
+helm install northwind chart/northwind \
+  --namespace northwind \
+  --set frontend.service.type=ClusterIP
 ```
 
 If you are watching the pods (and you should!), this time you will see they went through an intialization phase and each pod now has 2 containers running: the application and the istio-proxy (sidecar):  
@@ -1283,7 +1297,7 @@ Let's generate some traffic and look at Kiali and Grafana:
 docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R200 http://$INGRESS
 ```
 
-### Blue-Green Upgrade
+### Canary Upgrade
 
 To be able to deploy upgrades simply, Istio must be made aware of the versions that exist currently, this is done in `DestinationRule` objects:  
 ```yaml
@@ -1298,10 +1312,8 @@ spec:
   subsets:
   - name: production
     labels:
-      app.kubernetes.io/version: 0.0.1
-  - name: development
-    labels:
-      app.kubernetes.io/version: 0.5.1
+      app.kubernetes.io/instance:  northwind
+      app.kubernetes.io/name:      northwind
 ```
 
 The Istio `VirtualService` also needs to be updated correctly to reflect the current version:  
@@ -1324,8 +1336,82 @@ spec:
     - destination:
         host: northwind
         subset: production
+        weight: 100
 EOF
 ```
+
+If we still have the Helm Chart installed with the `northwind` name, everything should work normally.
+
+Now, let's install a new Helm Chart version (note we change the Helm Release name and we disable the services as we reuse the ones from the first Helm Release):  
+```console
+git checkout chart-v0.3.0
+helm install northwind-nextgen chart/northwind \
+  --namespace northwind \
+  --set frontend.service.enabled=false \
+  --set backend.service.enabled=false
+```
+
+Now we can define a new subset in the `DestinationRule`:  
+```yaml
+apiVersion: networking.istio.io/v1alpha3
+kind: DestinationRule
+metadata:
+  annotations:
+  name: northwind
+  namespace: northwind
+spec:
+  host: northwind
+  subsets:
+  - name: production
+    labels:
+      app.kubernetes.io/instance:  northwind
+      app.kubernetes.io/name:      northwind
+  - name: nextgen
+    labels:
+      app.kubernetes.io/instance:  northwind-nextgen
+      app.kubernetes.io/name:      northwind
+```
+
+And instruct the `VirtualService` to send 50% of the traffic to the green version:
+```yaml
+apiVersion: networking.istio.io/v1alpha3
+kind: VirtualService
+metadata:
+  name: northwind
+  namespace: northwind
+spec:
+  hosts:
+  - "*"
+  gateways:
+  - northwind-gateway
+  http:
+  - match:
+    - uri:
+        exact: /
+    route:
+    - destination:
+        host: northwind
+        subset: production
+        weight: 50
+    - destination:
+        host: northwind-nextgen
+        subset: green
+        weight: 50
+EOF
+```
+
+And when we are happy we can send 100% of the traffic to the new *nextgen* deployment.
+
+In a more realistic deployment, we would have also separated the services from the first Helm Chart deployment which would have allowed us to remove the old Helm Chart when done.
+
+This is a very simple **Canary** deployment. In real-life, we would go further and have the percentage gradually growing to the *nextgen* version. With some analysis tools to check if customers are happy with the new site, etc.
+This requires more complex tools, and guess what? the community started to tackle that area as well, meet: [Flagger](https://docs.flagger.app), which is based on Istio and Helm.
+
+Some readings about deployments:  
+- [Blue/Green](https://martinfowler.com/bliki/BlueGreenDeployment.html),
+- [Canary](https://martinfowler.com/bliki/CanaryRelease.html)
+
+Although, the terms are not completely set in stone (for example, Netflix uses the term **Red/Back** as equivalent to **Blue/Green**)... Check StackOverflow!
 
 ## Weave Scope
 
