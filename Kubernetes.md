@@ -47,6 +47,7 @@ az group create --name deathstar-jp --location japaneast
 time az aks create --resource-group deathstar-jp \
   --name deathstar-k8s \
   --node-count 3 \
+  --kubernetes-version 1.15.7 \
   --enable-addons monitoring \
   --generate-ssh-keys
 ```
@@ -1407,6 +1408,105 @@ Some readings about deployments:
 - [Canary](https://martinfowler.com/bliki/CanaryRelease.html)
 
 Although, the terms are not completely set in stone (for example, Netflix uses the term **Red/Back** as equivalent to **Blue/Green**)... Check StackOverflow!
+
+## Knative
+
+[Knative](https://cloud.google.com/knative) is a new platform to deploy and manage serverless applications. Its is based on [Istio](https://istio.io).
+
+### Preflight tasks
+
+For Knative to work, your Kubernetes must be at least 1.15, if this is not the case, you need to upgrade it:
+
+```console
+az aks get-upgrades --resource-group deathstar-jp --name deathstar-k8s -o json
+```
+
+Remember, to upgrade to the proper version, you cannot skip minor versions, you have to upgrade to each of them sequentially.
+
+Example:  
+```console
+az aks upgrade --resource-group deathstar-jp --name deathstar-k8s --kubernetes-version 1.15.7 --yes
+```
+
+Install [Istio](https://istio.io) if needed.
+
+### Knative Deployment
+
+First, we need to install Knative's Custom Resource Definitions:  
+```console
+kubectl apply --selector knative.dev/crd-install=true \
+  --filename https://github.com/knative/serving/releases/download/v0.12.0/serving.yaml \
+  --filename https://github.com/knative/eventing/releases/download/v0.12.0/eventing.yaml \
+  --filename https://github.com/knative/serving/releases/download/v0.12.0/monitoring.yaml
+```
+
+And run it again without the selector:
+```console
+kubectl apply \
+  --filename https://github.com/knative/serving/releases/download/v0.12.0/serving.yaml \
+  --filename https://github.com/knative/eventing/releases/download/v0.12.0/eventing.yaml \
+  --filename https://github.com/knative/serving/releases/download/v0.12.0/monitoring.yaml
+```
+
+We need to configure a proper DNS domain, here we will use the amazing xip.io:  
+```console
+INGRESS=$(kubectl get services -n istio-system istio-ingressgateway \
+  -o jsonpath='{.status.loadBalancer.ingress[0].ip}' \
+)
+
+kubectl apply -f - <<EOM
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name:      config-domain
+  namespace: knative-serving
+data:
+  ${INGRESS}.xip.io: ""
+EOM
+```
+
+### Application Deployment
+
+Let's deploy the helloworld again, this time the Knative way:  
+```console
+kubectl apply -f - <<EOM
+apiVersion: serving.knative.dev/v1alpha1
+kind: Service
+metadata:
+  name: helloworld
+spec:
+  template:
+    spec:
+      containers:
+        - image: gildas/helloworld:1.0.0
+EOM
+```
+
+That is all!
+
+Now, let's get the FQDN to query, and let's query it:  
+```console
+kubectl get ksvc helloworld
+
+curl $(kubectl get ksvc helloworld -o jsonpath='{.status.url}')
+```
+
+**Note:** it is possible that the app doesn't respond if we waited too long before querying it. This is because Knative can scale down applications to 0!
+
+If we generate a high enough traffic, we should even see the deployment being scaled up:  
+```console
+docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R2000 \
+  $(kubectl get ksvc helloworld -o jsonpath='{.status.url}')
+```
+
+The AutoScaler is configurable via a `ConfigMap`:  
+```console
+kubectl describe configmaps -n knative-serving config-autoscaler
+```
+
+Remember, previously, we had to create services/LoadBalancers, Deployments, Auto-scalers, etc.
+
+You can look at what Knative created: service, deployment, etc.
 
 ## Weave Scope
 

@@ -15,6 +15,12 @@ Run with `tmux`. Store the following in a tmuxp config:
     + `stioctl dashboard jaeger`
     + `itioctl dashbaord kiali`
 
+To set the Azure CLI default output format:
+```console
+az configure
+```
+
+
 When we are done:  
 ```console
 az group delete --name deathstar-jp --yes --no-wait
