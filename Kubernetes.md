@@ -348,14 +348,9 @@ Note: On Unix, you can open a shell and query for the events regularly, like a d
 watch -n 1 kubectl get events
 ```
 
-On PowerShell, install the Watch-Command Module before using it:  
+On Windows, the best is to use the internal `--watch` CLI option:  
 ```posh
-Install-Module Watch -Scope CurrentUser
-```
-
-Or, an equivalent on Windows PowerShell goes like:
-```posh
-while(1){ clear ; kubectl get pods ; sleep 1 }
+kubectl get events --watch
 ```
 
 Persistent Volumes can be of many, many different types, from a simple folder in your desktop (Kubernetes on Docker for Windows/Mac, the venerable [minikube](https://minikube.sigs.k8s.io), the excellent [microk8s](https://microk8s.io)) to vast clusters running on many hardware/software components ([Rook](https://rook.io), [Ceph](https://ceph.io)). The proper storage can even be the reason why you choose a Cloud Provider or another.
@@ -1104,7 +1099,7 @@ brew install istioctl
 If you use ZSH for your shell you might want to install istio's command completion (change the output folder to where you put your completion scripts):  
 ```console
 istioctl collateral --zsh -o ~/completion
-source ~/completions/istioctl.zsh
+source ~/completions/_istioctl
 ```
 
 If you use BASH for your shell you might want to install istio's command completion (change the output folder to where you put your completion scripts):  
@@ -1128,7 +1123,7 @@ Expand-Archive -Path "istio-$ISTIO_VERSION.zip" -DestinationPath .
 
 First, we need a Namespace for Istio:  
 ```console
-lubectl create namespace istio-system --save-config
+kubectl create namespace istio-system --save-config
 ```
 
 Then, let's create web credentials for Grafana and Kiali and store them in Kubernetes Secrets:  
