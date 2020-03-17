@@ -34,6 +34,7 @@
       * [HELM](https://github.com/gildas/helloworld/wiki/Kubernetes#helm)
       * [Prometheus](https://github.com/gildas/helloworld/wiki/Kubernetes#prometheus)
       * [Istio](https://github.com/gildas/helloworld/wiki/Kubernetes#istio)
+      * [KNative](https://github.com/gildas/helloworld/wiki/Kubernetes#knative)
       * [Weave Scope](https://github.com/gildas/helloworld/wiki/Kubernetes#weave-scope)
   * [Food For Thoughts](./Food-For-Thoughts)
   * [Presentations Notes](./Presentations-Notes)
