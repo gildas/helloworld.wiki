@@ -1411,7 +1411,8 @@ Although, the terms are not completely set in stone (for example, Netflix uses t
 
 ## Knative
 
-[Knative](https://cloud.google.com/knative) is a new platform to deploy and manage serverless applications. Its is based on [Istio](https://istio.io).
+[Knative](https://cloud.google.com/knative) is a new platform to deploy and manage serverless applications. Its is based on [Istio](https://istio.io).  
+It is also the platform used by Google [Cloud Run](https://cloud.google.com/run), their serverless service.
 
 ### Preflight tasks
 
@@ -1469,23 +1470,15 @@ EOM
 
 Let's deploy the helloworld again, this time the Knative way:  
 ```console
-kubectl apply -f - <<EOM
-apiVersion: serving.knative.dev/v1alpha1
-kind: Service
-metadata:
-  name: helloworld
-spec:
-  template:
-    spec:
-      containers:
-        - image: gildas/helloworld:1.0.0
-EOM
+kn service create helloworld --image gildas/go-helloworld:1.0.0
 ```
 
 That is all!
 
 Now, let's get the FQDN to query, and let's query it:  
 ```console
+kn service list
+
 kubectl get ksvc helloworld
 
 curl $(kubectl get ksvc helloworld -o jsonpath='{.status.url}')
