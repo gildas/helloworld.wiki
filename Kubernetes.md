@@ -1112,7 +1112,7 @@ source ~/completions/istioctl.bash
 On Windows:  
 ```posh
 # Specify the Istio version that will be leveraged throughout these instructions
-$ISTIO_VERSION="1.4.3"
+$ISTIO_VERSION="1.5.1"
 
 # Enforce TLS 1.2
 [Net.ServicePointManager]::SecurityProtocol = "tls12"
@@ -1435,14 +1435,20 @@ Install [Istio](https://istio.io) if needed.
 
 First, we need to install Knative's Custom Resource Definitions:  
 ```console
+kubectl apply --filename https://github.com/knative/serving/releases/download/v0.13.0/serving-crds.yaml
+
 kubectl apply --selector knative.dev/crd-install=true \
   --filename https://github.com/knative/serving/releases/download/v0.12.0/serving.yaml \
   --filename https://github.com/knative/eventing/releases/download/v0.12.0/eventing.yaml \
   --filename https://github.com/knative/serving/releases/download/v0.12.0/monitoring.yaml
 ```
 
-And run it again without the selector:
+Then we install the core components and the Istio networking layer:  
 ```console
+kubectl apply --filename https://github.com/knative/serving/releases/download/v0.13.0/serving-core.yaml
+
+kubectl apply --filename https://github.com/knative/serving/releases/download/v0.13.0/serving-istio.yaml
+
 kubectl apply \
   --filename https://github.com/knative/serving/releases/download/v0.12.0/serving.yaml \
   --filename https://github.com/knative/eventing/releases/download/v0.12.0/eventing.yaml \
@@ -1478,10 +1484,9 @@ That is all!
 Now, let's get the FQDN to query, and let's query it:  
 ```console
 kn service list
+kn service describe helloworld
 
-kubectl get ksvc helloworld
-
-curl $(kubectl get ksvc helloworld -o jsonpath='{.status.url}')
+curl $(kn service describe helloworld -o jsonpath='{.status.url}')
 ```
 
 **Note:** it is possible that the app doesn't respond if we waited too long before querying it. This is because Knative can scale down applications to 0!
@@ -1489,7 +1494,7 @@ curl $(kubectl get ksvc helloworld -o jsonpath='{.status.url}')
 If we generate a high enough traffic, we should even see the deployment being scaled up:  
 ```console
 docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R2000 \
-  $(kubectl get ksvc helloworld -o jsonpath='{.status.url}')
+  $(kn service describe helloworld -o jsonpath='{.status.url}')
 ```
 
 The AutoScaler is configurable via a `ConfigMap`:  
