@@ -81,7 +81,7 @@ az group create --name deathstar-jp --location japaneast
 time az aks create --resource-group deathstar-jp \
   --name deathstar-k8s \
   --node-count 3 \
-  --kubernetes-version 1.15.7 \
+  --kubernetes-version 1.16.9 \
   --enable-addons monitoring \
   --generate-ssh-keys
 ```
