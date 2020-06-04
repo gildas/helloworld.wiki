@@ -315,7 +315,7 @@ docker run --detach \
 Now, the database service will store data thinking it is on a local path, while the data goes on a `Docker Volume`.  Let's import the whole **Northwind** database:  
 
 ```
-curl -sSL https://tinyurl.com/docker-import-northwind | bash -s --verbose
+curl -sSL https://tinyurl.com/docker-import-northwind | bash -s -- --verbose
 ```
 
 Basically that script will do this:  
