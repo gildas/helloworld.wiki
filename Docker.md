@@ -305,7 +305,7 @@ Similarly, `docker volume ls` will list all volumes and `docker volume rm` will 
 
 Now we can start the Database and *mount* the volume where the database data should be stored:  
 ```console
-docker run --detach \
+docker run --rm --detach \
   --name db \
   --net mynet \
   --mount type=volume,source=db_data,destination=/data/db \
@@ -314,12 +314,12 @@ docker run --detach \
 
 Now, the database service will store data thinking it is on a local path, while the data goes on a `Docker Volume`.  Let's import the whole **Northwind** database:  
 
-```
+```console
 curl -sSL https://tinyurl.com/docker-import-northwind | bash -s -- --verbose
 ```
 
 Basically that script will do this:  
-```
+```console
 northwind_url=https://raw.githubusercontent.com/tmcnab/northwind-mongo/master
 collections=(categories customers employees-territories employees northwind order-details orders products regions shippers suppliers territories)
 for collection in ${collections[@]}; do 
@@ -342,7 +342,7 @@ And for that we need a web frontend. Luckily, there is something for that: [gith
 
 Here we go:  
 ```console
-docker run --detach \
+docker run --rm --detach \
   --name website \
   --net mynet \
   --publish 3000:3000 \
@@ -359,7 +359,7 @@ You can now browse http://localhost:3000 and see the magic in action.
 
 You can even query the database via a REST API:
 ```console
-curl -sSL http://localhost:3000/api/v1/products | jq
+curl -sSL http://localhost:3000/api/v1/products | docker run --rm -i gildas/jq
 ```
 
 On Windows, with PowerShell:  
@@ -369,7 +369,7 @@ irm http://localhost:3000/api/v1/products
 
 Don't forget to have a look at the website logs:
 ```console
-docker logs --follow website | pino-pretty
+docker logs --follow website | docker run --rm -i gildas/pino
 ```
 
 ## Build Your Own Images
