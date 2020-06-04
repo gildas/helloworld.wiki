@@ -313,6 +313,12 @@ docker run --detach \
 ```
 
 Now, the database service will store data thinking it is on a local path, while the data goes on a `Docker Volume`.  Let's import the whole **Northwind** database:  
+
+```
+curl -sSL https://tinyurl.com/docker-import-northwind | bash -s --verbose
+```
+
+Basically that script will do this:  
 ```
 northwind_url=https://raw.githubusercontent.com/tmcnab/northwind-mongo/master
 collections=(categories customers employees-territories employees northwind order-details orders products regions shippers suppliers territories)
