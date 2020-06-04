@@ -433,7 +433,7 @@ Now, in the same folder, let's build the image:
 ```console
 docker build -t helloworld:1.0.0 .
 docker tag helloworld:1.0.0 helloworld:latest
-docker images
+docker images helloworld
 ```
 ```
 REPOSITORY  TAG     IMAGE ID      CREATED        SIZE
@@ -450,8 +450,8 @@ An interesting fact is Docker built the image in layers. That allows Docker to l
 Let's run that image in a container and see what an amazing application we got:
 ```console
 docker run --rm --detach \
-  --publish 3000:3000 \
   --name helloworld \
+  --publish 3000:3000 \
   helloworld:1.0.0
 ```
 
@@ -486,8 +486,8 @@ Let's run our new version and browse to http://localhost:3000
 We should not see any difference.  
 ```console
 docker run --rm --detach \
-  --publish 3000:3000 \
   --name helloworld \
+  --publish 3000:3000 \
   helloworld:2.0.0
 ```
 
