@@ -25,6 +25,40 @@ But you can use Amazon, Google Cloud, your laptop (Docker for Windows/Mac, micro
 
 The very first thing is to install the Azure CLI from https://docs.microsoft.com/en-us/cli/azure/install-azure-cli?view=azure-cli-latest.
 
+If you use the right package managers for your OS, and I am sure you do, it all comes down to:
+
+Windows:  
+```posh
+choco install azure-cli
+```
+
+MacOS:  
+```console
+brew install azure-cli
+```
+
+Ubuntu, Debian-like:  
+```console
+curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash
+```
+
+Red Hat, CentOS:  
+```console
+sudo rpm --import https://packages.microsoft.com/keys/microsoft.asc
+sudo sh -c 'echo -e "[azure-cli]
+name=Azure CLI
+baseurl=https://packages.microsoft.com/yumrepos/azure-cli
+enabled=1
+gpgcheck=1
+gpgkey=https://packages.microsoft.com/keys/microsoft.asc" > /etc/yum.repos.d/azure-cli.repo'
+sudo yum install azure-cli
+```
+
+Configure your CLI:  
+```console
+az configure --output table
+```
+
 Login your Azure account:  
 ```console
 az login
