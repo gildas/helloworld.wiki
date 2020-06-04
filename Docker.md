@@ -312,7 +312,16 @@ docker run --detach \
   mongo
 ```
 
-Now, the database service will store data thinking it is on a local path, while the data goes on a `Docker Volume`. 
+Now, the database service will store data thinking it is on a local path, while the data goes on a `Docker Volume`.  Let's import the whole **Northwind** database:  
+```
+northwind_url=https://raw.githubusercontent.com/tmcnab/northwind-mongo/master
+collections=(categories customers employees-territories employees northwind order-details orders products regions shippers suppliers territories)
+for collection in ${collections[@]}; do 
+  echo "Importing Collection $collection"
+  curl -sSL ${northwind_url}/${collection}.csv | \
+  docker exec -i db mongoimport -d Northwind -c ${collection} --type csv --headerline
+done
+```
 
 When the container dies and is removed (try it!) the data prevails. Starting another container mounting it gives your data back.
 
