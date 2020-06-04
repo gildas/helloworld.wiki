@@ -53,6 +53,10 @@ More interesting, want to play with "BASH"?, just run this:
 docker run --rm -it ubuntu bash
 ```
 
+- `--rm` means the container will be removed after it exits,
+- `-i` or `--interactive` means whatever you type on the stdin goes into the container,
+- `-t` or `--tty` opens a pseudo-terminal (TeleTYpe) so UNIX signals can be sent to the container.
+
 (You can check [Docker's Help](https://docs.docker.com/engine/reference/commandline/run/) for the gazillion options you can use).
 
 ## Where Is My Stuff?
@@ -302,9 +306,9 @@ Similarly, `docker volume ls` will list all volumes and `docker volume rm` will 
 Now we can start the Database and *mount* the volume where the database data should be stored:  
 ```console
 docker run --detach \
+  --name db \
   --net mynet \
   --mount type=volume,source=db_data,destination=/data/db \
-  --name db \
   mongo
 ```
 
@@ -319,15 +323,15 @@ Now that we have a running and healthy database, let's query it fashionably!
 
 ### Deploy the Website
 
-And for that we need a web frontend. Luckily, there is something for that: github.com/gildas/mongo-northwind
+And for that we need a web frontend. Luckily, there is something for that: [github.com/gildas/mongo-northwind](https://github.com/gildas/mongo-northwind)
 
 Here we go:  
 ```console
 docker run --detach \
-  --net mynet \
-  --env DB_HOST=db \
-  --publish 3000:3000 \
   --name website \
+  --net mynet \
+  --publish 3000:3000 \
+  --env DB_HOST=db \
   gildas/mongo-northwind
 ```
 
