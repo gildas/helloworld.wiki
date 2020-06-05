@@ -1463,26 +1463,36 @@ Install [Istio](https://istio.io) if needed.
 
 ### Knative Deployment
 
-First, we need to install Knative's Custom Resource Definitions:  
+First, let's prep some environment variables for the lazy...:  
 ```console
-kubectl apply --filename https://github.com/knative/serving/releases/download/v0.14.0/serving-crds.yaml
+KN_VERSION=0.14.0
+KN_PATH=releases/download/$KN_VERSION
+KN_BASE=https://github.com/knative
+```
+On Windows, just prepend each assignment with a `$` sign:
+```posh
+$KN_VERSION="0.13.0"
+$KN_PATH="releases/download/$KN_VERSION"
+$KN_BASE="https://github.com/knative"
+```
 
+Then, we need to install Knative's Custom Resource Definitions:  
+```console
+kubectl apply --filename $KN_BASE/serving/$KN_PATH/serving-crds.yaml
 kubectl apply --selector knative.dev/crd-install=true \
-  --filename https://github.com/knative/serving/releases/download/v0.14.0/serving.yaml \
-  --filename https://github.com/knative/eventing/releases/download/v0.14.0/eventing.yaml \
-  --filename https://github.com/knative/serving/releases/download/v0.14.0/monitoring.yaml
+  --filename $KB_BASE/serving/$KN_PATH/serving.yaml \
+  --filename $KB_BASE/eventing/$KN_PATH/eventing.yaml \
+  --filename $KB_BASE/serving/$KN_PATH/monitoring.yaml
 ```
 
 Then we install the core components and the Istio networking layer:  
 ```console
-kubectl apply --filename https://github.com/knative/serving/releases/download/v0.14.0/serving-core.yaml
-
-kubectl apply --filename https://github.com/knative/serving/releases/download/v0.14.0/serving-istio.yaml
-
+kubectl apply --filename $KB_BASE/serving/$KN_PATH/serving-core.yaml
+kubectl apply --filename $KB_BASE/serving/$KN_PATH/serving-istio.yaml
 kubectl apply \
-  --filename https://github.com/knative/serving/releases/download/v0.14.0/serving.yaml \
-  --filename https://github.com/knative/eventing/releases/download/v0.14.0/eventing.yaml \
-  --filename https://github.com/knative/serving/releases/download/v0.14.0/monitoring.yaml
+  --filename $KB_BASE/serving/$KN_PATH/serving.yaml \
+  --filename $KB_BASE/eventing/$KN_PATH/eventing.yaml \
+  --filename $KB_BASE/serving/$KN_PATH/monitoring.yaml
 ```
 
 We need to configure a proper DNS domain, here we will use the amazing xip.io:  
@@ -1501,6 +1511,18 @@ data:
   ${INGRESS}.xip.io: ""
 EOM
 ```
+
+And since, I am lazy... I want my auto-completion:  
+```console
+source <(kn completion zsh)
+```
+
+For bash folks:
+```console
+source <(kn completion bash)
+```
+
+
 
 ### Application Deployment
 
