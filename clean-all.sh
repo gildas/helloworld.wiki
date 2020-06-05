@@ -7,7 +7,7 @@ IMAGES=(hello-world gildas/helloworld helloworld gildas/mongo-northwind gildas/w
 for image in ${IMAGES[@]}; do
   containers=( $(docker ps --filter ancestor=$image --quiet) )
   if [[ ${#containers[@]} > 0  ]]; then
-    echo 'Stopping ${#containers[@]} containers running $image'
+    echo "Stopping ${#containers[@]} containers running $image"
     $NOOP docker container stop ${containers[@]}
     $NOOP docker container rm   ${containers[@]}
   fi
