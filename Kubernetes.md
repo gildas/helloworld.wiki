@@ -86,7 +86,30 @@ time az aks create --resource-group deathstar-jp \
   --generate-ssh-keys
 ```
 
-This takes about 10 minutes on Azure Japan. At some point the cluster is avalaible:  
+If this command fails (which was my case lately) with an error complaining about the ServicePrincipal profile, you should create the ServicePrincipal account before:
+
+```console
+az ad sp  create-for-rbac --name deathstarServicePrincipal \
+  --skip-assignment \
+  -o json
+```
+
+Note down the `AppId` and the `Password` you get (you cannot retrieve the password later on) and use them when you create the Kubernetest cluster:  
+```console
+az group create --name deathstar-jp --location japaneast
+
+time az aks create --resource-group deathstar-jp \
+  --name deathstar-k8s \
+  --node-count 3 \
+  --kubernetes-version 1.16.9 \
+  --enable-addons monitoring \
+  --service-principal <AppId> \
+  --client-secret "<Password>"
+  --generate-ssh-keys
+```
+where `<AppId>` and `<Password>` come from the previous command.
+
+This takes about 4 minutes on Azure Japan. At some point the cluster is avalaible:  
 ```console
 az aks list -o table
 ```
