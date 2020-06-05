@@ -1,10 +1,10 @@
 Run with `tmux`. Store the following in a tmuxp config:
-- Screen 0: our console
-- Screen 1: 
-  1. Kubernetes Manually:
-    + `watch -n 1 kubectl get pods,deployments,services`
-  2. Istio:
-    + `watch -n 1 kubectl get -n istio pods,deployments,services`
+- Kubernetest Manually
+  + Pane top: console
+  + Pane bottom: `watch -n 1 kubectl get pods`
+  + When we get to upgrade, add a pane top right:  
+    `watch -n 2 curl -sS http://<ip-address>`
+
 - Screen 2: Port Forwards:
   1. Prometheus:
     + `kubectl port-forward -n monitoring prometheus-prometheus-operator-prometheus-0 9090`
