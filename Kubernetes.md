@@ -1168,6 +1168,10 @@ source ~/completions/istioctl.bash
 
 On Windows:  
 ```posh
+choco install istioctl
+```
+```
+```posh
 # Specify the Istio version that will be leveraged throughout these instructions
 $ISTIO_VERSION="1.5.1"
 
@@ -1201,41 +1205,10 @@ Of course, in production, you would choose secure passwords, right?!?
 
 ### Istio Deployment
 
-Now, we will configure Istio for Azure AKS (save that YAML somewhere):  
-```yaml
-apiVersion: install.istio.io/v1alpha2
-kind: IstioControlPlane
-spec:
-  # Use the default profile as the base
-  # More details at: https://istio.io/docs/setup/additional-setup/config-profiles/
-  profile: default
-  values:
-    global:
-      # Ensure that the Istio pods are only scheduled to run on Linux nodes
-      defaultNodeSelector:
-        beta.kubernetes.io/os: linux
-      # Enable mutual TLS for the control plane
-      controlPlaneSecurityEnabled: true
-      mtls:
-        # Require all service to service communication to have mtls
-        enabled: false
-    grafana:
-      # Enable Grafana deployment for analytics and monitoring dashboards
-      enabled: true
-      security:
-        # Enable authentication for Grafana
-        enabled: true
-    kiali:
-      # Enable the Kiali deployment for a service mesh observability dashboard
-      enabled: true
-    tracing:
-      # Enable the Jaeger deployment for tracing
-      enabled: true
-```
-
-And apply it:  
+Now, we will configure Istio for Azure AKS:  
 ```console
-istioctl manifest apply -f istio.aks.yaml --logtostderr
+curl -sSL https://tinyurl.com/istio-aks-yaml -o istio-aks.yaml
+istioctl manifest apply -f istio-aks.yaml --logtostderr
 ```
 
 It should not take very long before all the Pods and Services are created (remember to watch the namespace with `watch -n 1 kubectl get all --namespace istio-system`).
