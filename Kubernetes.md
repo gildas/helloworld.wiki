@@ -1492,24 +1492,24 @@ Install [Istio](https://istio.io) if needed.
 
 First, we need to install Knative's Custom Resource Definitions:  
 ```console
-kubectl apply --filename https://github.com/knative/serving/releases/download/v0.13.0/serving-crds.yaml
+kubectl apply --filename https://github.com/knative/serving/releases/download/v0.14.0/serving-crds.yaml
 
 kubectl apply --selector knative.dev/crd-install=true \
-  --filename https://github.com/knative/serving/releases/download/v0.12.0/serving.yaml \
-  --filename https://github.com/knative/eventing/releases/download/v0.12.0/eventing.yaml \
-  --filename https://github.com/knative/serving/releases/download/v0.12.0/monitoring.yaml
+  --filename https://github.com/knative/serving/releases/download/v0.14.0/serving.yaml \
+  --filename https://github.com/knative/eventing/releases/download/v0.14.0/eventing.yaml \
+  --filename https://github.com/knative/serving/releases/download/v0.14.0/monitoring.yaml
 ```
 
 Then we install the core components and the Istio networking layer:  
 ```console
-kubectl apply --filename https://github.com/knative/serving/releases/download/v0.13.0/serving-core.yaml
+kubectl apply --filename https://github.com/knative/serving/releases/download/v0.14.0/serving-core.yaml
 
-kubectl apply --filename https://github.com/knative/serving/releases/download/v0.13.0/serving-istio.yaml
+kubectl apply --filename https://github.com/knative/serving/releases/download/v0.14.0/serving-istio.yaml
 
 kubectl apply \
-  --filename https://github.com/knative/serving/releases/download/v0.12.0/serving.yaml \
-  --filename https://github.com/knative/eventing/releases/download/v0.12.0/eventing.yaml \
-  --filename https://github.com/knative/serving/releases/download/v0.12.0/monitoring.yaml
+  --filename https://github.com/knative/serving/releases/download/v0.14.0/serving.yaml \
+  --filename https://github.com/knative/eventing/releases/download/v0.14.0/eventing.yaml \
+  --filename https://github.com/knative/serving/releases/download/v0.14.0/monitoring.yaml
 ```
 
 We need to configure a proper DNS domain, here we will use the amazing xip.io:  
