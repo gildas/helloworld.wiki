@@ -369,8 +369,8 @@ Every Kubernetes YAML starts with:
   The `labels` section is very useful to find the resource later on.  
   If we had a lot of volumes in our cluster, you could find the one we just created by typing (provided you do not have its name):  
   ```console
-  kubectl get persistentvolumeclaim --selector app=nerthwind
-  kubectl get persistentvolumeclaim -l app=nerthwind
+  kubectl get persistentvolumeclaim --selector app=northwind
+  kubectl get persistentvolumeclaim -l app=northwind
   ```
 
   The `selector` is basically `key=value` where `key` is one of the keys under the `labels` and `value` its value.  
