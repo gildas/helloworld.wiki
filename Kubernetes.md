@@ -78,7 +78,7 @@ Get the Kubernetes versions available in the region you wish to use (I will use 
 az aks get-versions --location 'japan east' -o table
 ```
 
-And create a resource group and your Kubernetes cluster:  
+And create a resource group and your Kubernetes cluster (letting Azure [manage the identity](https://docs.microsoft.com/en-us/azure/aks/use-managed-identity)):  
 ```console
 az group create --name deathstar-jp --location japaneast
 
@@ -87,10 +87,11 @@ time az aks create --resource-group deathstar-jp \
   --node-count 3 \
   --kubernetes-version 1.16.9 \
   --enable-addons monitoring \
+  --enable-managed-identity \
   --generate-ssh-keys
 ```
 
-If this command fails (which was my case lately) with an error complaining about the ServicePrincipal profile, you should create the ServicePrincipal account before:
+If you prefer using your own ServicePrincipal profile, you should create the ServicePrincipal account before:
 
 ```console
 az ad sp  create-for-rbac --name deathstarServicePrincipal \
@@ -121,7 +122,7 @@ az aks list -o table
 ```
 Name          Location   ResourceGroup   KubernetesVersion   ProvisioningState   Fqdn
 --------      ---------  --------------  ------------------  ------------------  --------------------------
-deathstar-k8s  japaneast  deathstar-jp   1.15.7              Succeeded           xxxxxx.japaneast.azmk8s.io
+deathstar-k8s  japaneast  deathstar-jp   1.16.9              Succeeded           xxxxxx.japaneast.azmk8s.io
 ```
 
 Notice the FQDN, yes with cloud implementations, you generally get an FQDN you can use...
