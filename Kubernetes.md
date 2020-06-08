@@ -18,7 +18,9 @@ If you already have a Microsoft account with Azure credits on it, then you are f
 
 Then go to: https://azure.microsoft.com/en-us/free and click on "Start free". Choose to create a new account with "Create one!". While creating the account, choose "get a new email address". Warning: you will need a valid credit card to create the account. Once done, you get the equivalent of $200 USD for your trial.
 
-## Cluster Creation
+Another option is to use a Google Cloud account with credits or with their free offer (https://cloud.google.com/free).
+
+## Azure Cluster Creation
 
 First we need to create a cluster, I will use my Azure Subscription to do that.  
 But you can use Amazon, Google Cloud, your laptop (Docker for Windows/Mac, microk8s on Ubuntu Linux, etc), your OpenStack.
@@ -151,6 +153,54 @@ az group delete --name deathstar-jp --yes --no-wait
 **Notes:**
 - If you are like me and hate to type `-o table` all the time, you can change the Azure CLI output format with:  
   `az configure`
+
+## Google Cloud Cluster Creation
+
+Let's install [Google Cloud CLI](https://cloud.google.com/sdk/docs#install_the_latest_cloud_tools_version_cloudsdk_current_version)
+
+Windows:
+```posh
+iwr https://dl.google.com/dl/cloudsdk/channels/rapid/GoogleCloudSDKInstaller.exe `
+  --OutFile GoogleCloudSDKInstaller.exe
+
+.\GoogleCloudSDKInstaller.exe
+```
+
+MacOS:  
+```console
+curl -sSLO https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-sdk-295.0.0-darwin-x86_64.tar.gz
+tar xf google-cloud-sdk-295.0.0-darwin-x86_64.tar.gz
+cd google-cloud-sdk
+./install.sh
+```
+
+Ubuntu, Debian-like:  
+```console
+echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | sudo tee -a /etc/apt/sources.list.d/google-cloud-sdk.list
+sudo apt-get install apt-transport-https ca-certificates gnupg
+curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | sudo apt-key --keyring /usr/share/keyrings/cloud.google.gpg add -
+sudo apt-get update && sudo apt-get install google-cloud-sdk
+```
+
+Red Hat, CentOS:  
+```console
+sudo tee -a /etc/yum.repos.d/google-cloud-sdk.repo << EOM
+[google-cloud-sdk]
+name=Google Cloud SDK
+baseurl=https://packages.cloud.google.com/yum/repos/cloud-sdk-el7-x86_64
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://packages.cloud.google.com/yum/doc/yum-key.gpg
+       https://packages.cloud.google.com/yum/doc/rpm-package-key.gpg
+EOM
+yum install google-cloud-sdk
+```
+
+Once you have the CLI, you should initialize it:  
+```console
+gcloud init
+```
 
 ## Deployments & Pods
 
