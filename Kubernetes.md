@@ -1,5 +1,7 @@
 # Having more fun with Kubernetes
 
+Here are a few words from [Brendan Burns](https://www.linkedin.com/in/brendan-burns-487aa590), one of the Kubernetes co-founders: https://www.youtube.com/watch?v=q1PcAawa4Bg.
+
 In this section, we will deploy the application we created in the [Docker](./Docker) section with [Kubernetes](https://kubernetes.io).
 
 At first, we will do things quite manually, so you can experience the command line and understand where things come from. And later, we will automate things more and more.
@@ -1619,3 +1621,165 @@ kubectl port-forward -n weave "$(kubectl get -n weave pod --selector=weave-scope
 ```
 
 We can use a `port-forward` here to check the dashboard. This means you access Weave Scope by pointing your browser to http://localhost:4040.
+
+## Role Based Access Control
+
+Also called RBAC, it appeared in Kubernetes 1.6 as a beta feature.
+
+It became obvious overtime that Kubernetes had some security issues since with a given set of credentials, you could basically do whatever you wanted to the entire cluster.
+
+Not cool...
+
+And RBAC was born...
+
+RBAC is the way to say **who** can do **what** on a cluster or, even, a _namespace_ resource.
+
+A **Role** basically defines an association of a  _verb_ (GET, LIST, DELETE) and a noun __Pods__, __Volumes__, etc.
+
+A **Role** can operate at the Cluster Level, e.g. `cluster-admin`. It is called a **ClusterRole**.
+
+Once **Role**s are created, they need to be _bound_ to **account**s or **group**s of accounts. The binding is called a **RoleBinding** or a **ClusterRoleBinding** for **ClusterRole**s. Typical roles are: cluster-admin, admin, edit, view.
+
+A _User_ account will be managed outside of Kubernetes, like a Google Account, a Keystone Account (OpenStack), an Active Directory Account.
+
+A _Service_ account is managed inside of Kubernetes and is used by Kubernetes processes that run in Pods.
+
+To check if your account can do something you can type:  
+```console
+kubectl auth can-i create deployments
+```
+Add `--namespace` to check in a particular namespace.
+
+Administrators can even check other accounts:  
+```console
+kubectl auth can-i create deployments --as bob
+```
+
+Let's dive in and create an environment where some users are admins and others can only view things.
+
+Let's create a namespace as our sandbox:  
+```console
+kubectl create namespace secret-stuff
+```
+
+And let's add a secret in there:  
+```console
+kubectl create secret generic dont-touch-this \
+  --namespace    secret-stuff \
+  --from-literal password=SuperSecret
+```
+
+First, let's create a Role for accounts that can consult Pods in the `secret-stuff` namespace:
+
+```console
+kubectl create role secret-reader \
+  --verb      get,list,watch \
+  --resource  secrets \
+  --namespace secret-stuff
+```
+
+Now, let's create a new Kubernetes account for Bob, which starts with getting a certificate (this requires `openssl`):  
+  - Create a new RSA key:  
+    ```console
+    openssl genrsa -out bob.key 2048
+    ```
+  - Create the Certificate Signing Request:  
+    ```console
+    openssl req -new \
+      -key bob.key \
+      -out bob.csr \
+      -subj "/CN=bob/O=acme"
+    ```
+  - Upload the Certificate Signing Request to Kubernetes:  
+    ```console
+    kubectl apply -f - <<EOM
+    kind: CertificateSigningRequest
+    apiVersion: certificates.k8s.io/v1beta1
+    metadata:
+      name: bob-csr
+    spec:
+      groups:
+        - system:authenticated
+      request: $(cat ./bob.csr | base64 | tr -d '\n')
+      usages:
+        - digital signature
+        - key encipherment
+        - server auth
+        - client auth
+    EOM
+    ```
+  - Sign the Certificate Signing Request in Kubernetes (done by someone that is allowed to approve [i.e. is bound to the ClusterRole `csr-approver`]):  
+    ```console
+    kubectl certificate approve bob-csr
+    ```
+  - Get the Certificate:  
+    ```console
+    kubectl get csr bob-csr -o jsonpath='{.status.certificate}' |\
+      base64 --decode > bob.crt
+    ```
+  - For the X509 certificate junkies, you can have a look at it:  
+    ```console
+    openssl x509 -in ./bob.crt -noout -text
+    ```
+  - Create new credentials in the local Kubernetes configuration:  
+    ```console
+    kubectl config set-credentials bob@deathstar-k8s \
+      --client-certificate bob.crt \
+      --client-key         bob.key
+    ```
+  - Create a new context for Bob in the local Kubernetes configuration:  
+    ```console
+    kubectl config set-context bob-context \
+      --cluster   deathstar-k8s \
+      --namespace secret-stuff \
+      --user      bob@deathstar-k8s
+    ```
+
+we can check the contexts available to us:  
+```console
+kubectl config get-contexts
+kubectl config view
+```
+And even use the new context:  
+```console
+kubectl config use-context bob-context
+```
+
+As you can see all `kubectl` commands will now execute in Bob's context, i.e. as Bob.
+
+Just to see RBAC in action, let's try to read the secrets:
+```console
+kubectl get secrets
+Error from server (Forbidden): secrets is forbidden: User "bob" cannot list resource "secrets" in API group "" in the namespace "secret-stuff"
+```
+
+And, well, we cannot!
+
+Finally, let's bind the `secret-reader` role to Bob:  
+```console
+kubectl config use-context deathstar-k8s
+kubectl create rolebinding bob-secret-reader \
+  --role      secret-reader \
+  --user      bob \
+  --namespace secret-stuff
+```
+
+Now, let's query again:  
+```console
+kubectl config use-context bob-context
+kubectl get secrets
+```
+
+And we should get a list of secrets, the secret will be read:  
+```console
+kubectl get secrets dont-touch-this -o yaml
+kubectl get secrets dont-touch-this -o jsonpath='{.data.password}' |\
+  base64 --decode
+```
+
+Clean up:  
+```console
+kubectl delete namespace secret-stuff
+kubectl config unset contexts.bob-context
+kubectl config unset users.bob@deathstar-k8s
+```

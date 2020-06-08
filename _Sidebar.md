@@ -36,5 +36,6 @@
       * [Istio](https://github.com/gildas/helloworld/wiki/Kubernetes#istio)
       * [KNative](https://github.com/gildas/helloworld/wiki/Kubernetes#knative)
       * [Weave Scope](https://github.com/gildas/helloworld/wiki/Kubernetes#weave-scope)
+      * [RBAC](https://github.com/gildas/helloworld/wiki/Kubernetes#role-based-access-control)
   * [Food For Thoughts](./Food-For-Thoughts)
   * [Presentations Notes](./Presentations-Notes)
