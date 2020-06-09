@@ -26,14 +26,28 @@ When we are done:
 az group delete --name deathstar-jp --yes --no-wait
 ```
 
-On Windows 10, to be able to use `Invoke-WebRequest` (or `iwr`) easily:  
-```posh
-$keyPath = 'Registry::HKEY_LOCAL_MACHINE\Software\Policies\Microsoft\Internet Explorer\Main'
-if (!(Test-Path $keyPath)) { New-Item $keyPath -Force | Out-Null }
-Set-ItemProperty -Path $keyPath -Name "DisableFirstRunCustomize" -Value 1
-```
+Windows 10, tips and tricks:
 
-On Windows 10, there is a watch command too!  
-```posh
-Install-Module Watch -Scope CurrentUser
-```
+- People should use the new Windows Terminal, it comes from the Windows Store, and it is really amazing...
+
+- To be able to use `Invoke-WebRequest` (or `iwr`) easily:  
+  ```posh
+  $keyPath = 'Registry::HKEY_LOCAL_MACHINE\Software\Policies\Microsoft\Internet Explorer\Main'
+  if (!(Test-Path $keyPath)) { New-Item $keyPath -Force | Out-Null }
+  Set-ItemProperty -Path $keyPath -Name "DisableFirstRunCustomize" -Value 1
+  ```
+- There is a watch command too!  
+  ```posh
+  Install-Module Watch -Scope CurrentUser
+  ```
+- The equivalent of Unix `time mycommand` is:
+  ```posh
+  Measure-Command { mycommand | Out-Default }
+  ```  
+  You can even make a function:
+  ```posh
+  function time
+  {
+    Measure-Command { $* | Out-Default }
+  }
+  ```
