@@ -43,7 +43,7 @@ brew install azure-cli
 
 Ubuntu, Debian-like:  
 ```console
-curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash
+curl -sSL https://aka.ms/InstallAzureCLIDeb | sudo bash
 ```
 
 Red Hat, CentOS:  
@@ -586,50 +586,6 @@ Events:
   Normal  ScalingReplicaSet  35m   deployment-controller  Scaled up replica set mongodb-bf8c5ffb9 to 1
 ```
 
-### Database Initialization
-
-To initialize the database, we will use the same technique we used when working with docker natively.
-
-In a shell, we need to give an access to the database from the local machine:
-
-```sh
-kubectl port-forward \
-  $(kubectl get pod -l app=northwind,tier=backend -o name) \
-  27017:27017
-```
-For Windows users, open a PowerShell session and type this intead:
-
-```posh
- kubectl port-forward `
-   (kubectl get pod -l app=northwind,tier=backend -o name) `
-   27017:27017
-```
-
-And, let's upload data:
-
-```sh
-for collection in categories customers employees-territories employees northwind order-details orders products regions shippers suppliers territories; do
-  echo "Importing Collection $collection"
-  curl -sSL https://raw.githubusercontent.com/tmcnab/northwind-mongo/master/${collection}.csv | \
-  docker run --rm -i mongo mongoimport -h host.docker.internal -d Northwind -c ${collection} --type csv --headerline
-done
-```
-
-On Windows, open a PowerShell session and type this instead:
-
-```posh
-"categories","customers","employees-territories","employees","northwind","order-details","orders","products","regions","shippers","suppliers","territories" | `
-ForEach {
-  echo "Importing Collection $_"
-  Invoke-RestMethod https://raw.githubusercontent.com/tmcnab/northwind-mongo/master/$_.csv | `
-  docker run --rm -i mongo mongoimport -h host.docker.internal -d Northwind -c $_ --type csv --headerline
-}
-```
-
-We can now stop the `port forward`.
-
-There are more advanced ways, but they are more complex, especially for an introduction to Kubernetes.
-
 ## Database Service
 
 In Kubernetes, Pods and the external world cannot talk to other Pods directly. In other words, there is no "route" between pods.
@@ -694,6 +650,17 @@ Wait, we never mentioned the pods in there?!? Well, no. We "selected" them (the 
 - we do not need the exact type of the object that runs the code (yes, there are way more than pods and deployments)
 - we can select versions, environments, etc. the more labels you have, the more flexible you can be.
 - pods that need to talk to the Database do not need to know the backend they will use, where it is, etc only how to access its service. This is called "decoupling"
+
+## Database Initialization
+
+To initialize the database, we will use almost the same technique we used when working with docker natively.
+
+But this time we will run the docker image inside a pod, called  a pod runner:  
+```console
+kubectl run import --rm -t --image gildas/mongo-import-northwind -- --host mongodb --verbose
+```
+
+In case you are not familiar with that notation, pay attention to the `--` that sits by itself. It separates kubectl flags from the flags that are transmitted to the application running in the Pod.
 
 ## Website Deployment
 
@@ -785,20 +752,13 @@ After a few more moments you get an IP address there. That IP address can be acc
 
 Now, when you query the REST API of the service, you get stuff (the actual IP address will vary):  
 ```
-curl -sSL http://52.156.49.252/api/v1/products | jq
+curl http://52.156.49.252/api/v1/products | docker run --rm -i gildas/jq
 ```
 ```
 [{"_id":"5cd8d2dg56674ef"..... ]
 ```
 
-On Windows, with PowerShell:  
-```
-irm http://52.156.49.252/api/v1/products
-```
-
-**Note:** You can pipe the results in [jq](https://stedolan.github.io/jq), if you have it to see pretty json.
-
-On Windows, you can use `iwr http://52.156.49.252/api/v1/products` or open that URL in your browser.
+**Note:** Piping the results into [jq](https://stedolan.github.io/jq), allows to see JSON with colorization and proper indentation.
 
 Don't forget to do a `kubectl logs --follow xxx` on all pods in the website to see its internal logs, so you can see your requests in action.
 
@@ -864,6 +824,8 @@ docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R2000 http://52.156.49.252:8080
 ```console
 watch -n 1 kubectl get all -l app=northwind,tier=frontend
 ```
+
+On Windows, you would watch 
 
 You should see the number of running pods going up during the blast and later down after (that takes a few minutes).
 
@@ -1264,6 +1226,11 @@ curl -sSL https://tinyurl.com/istio-aks-yaml -o istio-aks.yaml
 istioctl manifest apply -f istio-aks.yaml --logtostderr
 ```
 
+On Windows, you would do this:  
+```posh
+irm https://tinyurl.com/istio-aks-yaml -OutFile istio-aks.yaml
+```
+
 It should not take very long before all the Pods and Services are created (remember to watch the namespace with `watch -n 1 kubectl get all --namespace istio-system`).
 
 We can check all the services that were created:  
@@ -1575,8 +1542,6 @@ For bash folks:
 source <(kn completion bash)
 ```
 
-
-
 ### Application Deployment
 
 Let's deploy the helloworld again, this time the Knative way:  
@@ -1594,12 +1559,23 @@ kn service describe helloworld
 curl $(kn service describe helloworld -o jsonpath='{.status.url}')
 ```
 
+On Windows the last command wold be:
+```posh
+irm (kn service describe helloworld -o jsonpath='{.status.url}')
+```
+
 **Note:** it is possible that the app doesn't respond if we waited too long before querying it. This is because Knative can scale down applications to 0!
 
 If we generate a high enough traffic, we should even see the deployment being scaled up:  
 ```console
 docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R2000 \
   $(kn service describe helloworld -o jsonpath='{.status.url}')
+```
+
+On Windows this would become:  
+```posh
+docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R2000 \
+  (kn service describe helloworld -o jsonpath='{.status.url}')
 ```
 
 The AutoScaler is configurable via a `ConfigMap`:  

@@ -24,6 +24,7 @@
       * [Persistent Volumes](https://github.com/gildas/helloworld/wiki/Kubernetes#persistent-volumes)
       * [Database Deployment](https://github.com/gildas/helloworld/wiki/Kubernetes#database-deployment)
       * [Database Service](https://github.com/gildas/helloworld/wiki/Kubernetes#database-service)
+      * [Database Initialization](https://github.com/gildas/helloworld/wiki/Kubernetes#database-initialization)
       * [Website Deployment](https://github.com/gildas/helloworld/wiki/Kubernetes#website-deployment)
       * [Website Service](https://github.com/gildas/helloworld/wiki/Kubernetes#website-service)
       * [Website Auto Scale](https://github.com/gildas/helloworld/wiki/Kubernetes#website-auto-scale)
