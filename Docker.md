@@ -340,12 +340,7 @@ You can now browse http://localhost:3000 and see the magic in action.
 
 You can even query the database via a REST API:
 ```console
-curl -sSL http://localhost:3000/api/v1/products | docker run --rm -i gildas/jq
-```
-
-On Windows, with PowerShell, you would use `Invoke-RestMethod`:  
-```console
-irm http://localhost:3000/api/v1/products
+curl http://localhost:3000/api/v1/products | docker run --rm -i gildas/jq
 ```
 
 Don't forget to have a look at the website logs:
