@@ -193,9 +193,8 @@ c599273c6454  mongo  "docker-entrypoint.s…"  Up 9 seconds  27017/tcp  db
 
 That's it! You now have a Database running.
 
-Let's query it just to make sure.  
-Well, traditionally, people would go on Mongo's website to download a mongo client, start it querying the database.
-
+Let's query it, just to make sure.  
+Well, traditionally, people would go on Mongo's website to download a mongo client, start it querying the database.  
 But, remember, you now live in the future! There is a container for that! And it is even the same Mongo Docker image!
 
 This has the advantage of not polluting your own machine with extra bloatware, you can run and test different versions of the client/server.
@@ -213,7 +212,7 @@ A few words on the CLI arguments:
 - The second `mongo` is the application to run in that image (i.e., the mongo client),
 - arguments after the arguments to pass to the mongo client application.
 
-After hitting <Enter>, you get some Mongo banner and information, then a mongo client prompt: "> "
+After hitting &lt;Enter&gt;, you get some Mongo banner and information, then a mongo client prompt: "> "
 
 Let's run some simple typical Mongo queries:  
 ```console
@@ -233,7 +232,7 @@ f591ce0e57a5 mongo "docker-entrypoint.s…" 4 minutes ago 27017/tcp reverent_ell
 cf451c602c7b mongo "docker-entrypoint.s…" 6 minutes ago 27017/tcp db
 ```
 
-When you enter <Control-D>, you exit the mongo client and terminate the container. Since we used `--rm`, the said container is also destroyed.
+When you enter &lt;Control-D&gt;, you exit the mongo client and terminate the container. Since we used `--rm`, the said container is also destroyed.
 
 You can check the logs of any active or stopped container:  
 ```console
@@ -242,20 +241,14 @@ docker logs --follow db
 
 The `--follow` option allows the log display to not stop and keep showing new log entry (like `tail -f` on Unix).
 
+
 Now let's load some data into the Database:
 ```console
-curl -sSL https://tinyurl.com/northwind-db | \
-docker exec -i db mongoimport -d Northwind -c categories --type csv --headerline
+docker run --rm -t --net mynet gildas/mongo-import-northwind --host db --verbose
 ```
 
-On Windows, with PowerShell:  
-```posh
-iwr https://tinyurl.com/northwind-db | `
-docker exec -i db mongoimport -d Northwind -c categories --type csv --headerline
-```
-
-
-(The TinyURL is a shortcut for https://raw.githubusercontent.com/tmcnab/northwind-mongo/master/categories.csv )
+**Food for thoughts:** 
+If we didn't have a _custom_ docker network, we would need to use the option `--link db`. It basically tells the new container where/how to find the Mongo DB host by linking the _db_ hostname to the container **db**. Without this, the import container would query its DNS servers to get the IP address of _db_. Chances are it would not get anywhere or worse... somewhere!
 
 And Query it:  
 ```console
@@ -281,13 +274,13 @@ docker stop db
 docker rm db
 ```
 
+Then, let's restart the Mongo DB container and query it again.
 Er.... wait a minute.... where is the data now?!?
 
 Well, that is a big lesson of containers. The data stored in the container, gets destroyed when the container dies and is removed.
-
 If you want the data to persist through container lives, you have to store that data on something called a `Docker volume`.
 
-This is a very different, but key, point of Virtual Macnines. Data and Applications are clearly separated in the Container World. And containers are considered ephemeral.
+This is a very different, but key difference from Virtual Mahnines. Data and Applications are clearly separated in the Container World. And containers are considered ephemeral, i.e. they die (and rather often).
 
 ### Docker Volumes
 
@@ -312,24 +305,12 @@ docker run --rm --detach \
   mongo
 ```
 
-Now, the database service will store data thinking it is on a local path, while the data goes on a `Docker Volume`.  Let's import the whole **Northwind** database:  
-
+Now, the database service will store data thinking it is on a local path, while the data goes on a `Docker Volume`.  Let's import the Northwind database there too:  
 ```console
-curl -sSL https://tinyurl.com/docker-import-northwind | bash -s -- --verbose
+docker run --rm -t --net mynet gildas/mongo-import-northwind --host db --verbose
 ```
 
-Basically that script will do this:  
-```console
-northwind_url=https://raw.githubusercontent.com/tmcnab/northwind-mongo/master
-collections=(categories customers employees-territories employees northwind order-details orders products regions shippers suppliers territories)
-for collection in ${collections[@]}; do 
-  echo "Importing Collection $collection"
-  curl -sSL ${northwind_url}/${collection}.csv | \
-  docker exec -i db mongoimport -d Northwind -c ${collection} --type csv --headerline
-done
-```
-
-When the container dies and is removed (try it!) the data prevails. Starting another container mounting it gives your data back.
+When the Mongo Database container dies and is removed (try it!) the data prevails. Starting another container mounting it gives your data back.  
 
 That concept of volumes is central to cloud computing of the modern age. Kubernetes uses it heavily (called a Persistent Volume), OpenStack, Azure, AWS, Google Cloud, etc. have this concept.
 In a way you can also say that old Virtual Machine platforms had it too, but that was not so clearly defined and needed.
@@ -362,7 +343,7 @@ You can even query the database via a REST API:
 curl -sSL http://localhost:3000/api/v1/products | docker run --rm -i gildas/jq
 ```
 
-On Windows, with PowerShell:  
+On Windows, with PowerShell, you would use `Invoke-RestMethod`:  
 ```console
 irm http://localhost:3000/api/v1/products
 ```
@@ -373,6 +354,8 @@ docker logs --follow website | docker run --rm -i gildas/pino
 ```
 
 ## Build Your Own Images
+
+In this chapter, we will use [git](https://git-scm.com) the most famous Version Control System in the ... Multiverse! We assume, you know how to use it. If not, well, type and blindly trust me, my young Padawans...
 
 Now that we had fun with Docker images from the Open Source world, let's build our own. This section is very important when you want to deploy a custom application and is used also in the Kubernetes world.
 
@@ -388,7 +371,7 @@ git checkout 1.0.0
 
 Once you are in the source folder, you can see a typical Node.JS web server. You might think "Oh shoot [or worse]! I don't have Node.JS, yarn on my machine! I am doomed". Well, remember, we live in the future now. We will use containers even for building!
 
-To buld a Docker image, we have to describe the tasks to perform in a file called `Dockerfile`. If we look at the one from the project we get this:  
+To build a Docker image, we have to describe the tasks to perform in a file called `Dockerfile`. If we look at the one from the project we get this:  
 ```dockerfile
 FROM node:10-alpine
 LABEL vendor="GENESYS, Inc."
@@ -441,7 +424,7 @@ helloworld  1.0.0   6f39bbdae330  5 minutes ago  78.1MB
 helloworld  latest  6f39bbdae330  5 minutes ago  78.1MB
 ```
 
-As you can see we gave a version number to this image (we *tageed* it). The tag `latest` is added as well to tell which is the latest version. That is being a Good Citizen.
+As you can see we gave a version number to this image (we *tagged* it). The tag `latest` is added as well to tell which is the latest version. That is being a Good Citizen.
 
 The build process should not take very long and you can see the image is fairly small. Also, nothing like nodejs, yarn, etc was installed on your computer!
 
@@ -457,7 +440,17 @@ docker run --rm --detach \
 
 If we do not specify a version, `latest` is assumed. Let's browse http://localhost:3000. Wow...
 
-Now, let's stop it `docker stop helloworld`. While the container really dies, you might have noticed it took quite some time.  
+Now, let's stop it:  
+```console
+time docker stop helloworld
+```
+
+On Windows:  
+```posh
+Measure-Command { docker stop helloworld | Out-Default }
+```
+
+While the container really dies, you might have noticed it took quite some time.  
 This is because Docker stops containers by sending the SIGTERM signal to the first process running in that container. Which means, a well written application will handle that signal and terminate gracefully.
 
 Since we hate having bugs in our apps, we go back to the drawing board and fix it...  
