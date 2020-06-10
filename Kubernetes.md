@@ -1172,14 +1172,36 @@ kubectl delete crd alertmanagers.monitoring.coreos.com
 
 [Istio](https://istio.io) covers the tedious tasks of connecting services to each other (service mesh) in a secure fashion (handling all the mTLS and such for us), easing deployment upgrades, and adding controlability and observability.
 
+### Preflight tasks
+
+First, we need a Namespace for Istio:  
+```console
+kubectl create namespace istio-system --save-config
+```
+
+Then, let's create web credentials for Grafana and Kiali and store them in Kubernetes Secrets:  
+```console
+kubectl create secret generic -n istio-system grafana \
+  --from-literal username=grafana \
+  --from-literal passphrase=grafana
+```
+
+```console
+kubectl create secret generic -n istio-system kiali \
+  --from-literal username=kiali \
+  --from-literal passphrase=kiali
+```
+
+Of course, in production, you would choose secure passwords, right?!?
+
 ### CLI Install
 
 Make sure you have the `istioctl` client installed.
 
 On Linux:  
 ```console
-curl -L https://git.io/getIstio | sh -
-sudo install -m0755 -p -t /usr/local/bin bin/istioctl
+curl -sSL https://istio.io/downloadIstio | sh -
+sudo install -p istio-*/bin/istioctl /usr/local/bin
 ```
 (If you use SELinux, make sure you set the context appropriately)
 
@@ -1204,50 +1226,19 @@ On Windows:
 ```posh
 choco install istioctl
 ```
-```
-```posh
-# Specify the Istio version that will be leveraged throughout these instructions
-$ISTIO_VERSION="1.5.1"
-
-# Enforce TLS 1.2
-[Net.ServicePointManager]::SecurityProtocol = "tls12"
-$ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest -URI "https://github.com/istio/istio/releases/download/$ISTIO_VERSION/istio-$ISTIO_VERSION-win.zip" -OutFile "istio-$ISTIO_VERSION.zip"
-Expand-Archive -Path "istio-$ISTIO_VERSION.zip" -DestinationPath .
-```
-
-### Preflight tasks
-
-First, we need a Namespace for Istio:  
-```console
-kubectl create namespace istio-system --save-config
-```
-
-Then, let's create web credentials for Grafana and Kiali and store them in Kubernetes Secrets:  
-```console
-kubectl create secret generic -n istio-system grafana \
-  --from-literal username=grafana \
-  --from-literal passphrase=grafana
-```
-
-```console
-kubectl create secret generic -n istio-system kiali \
-  --from-literal username=kiali \
-  --from-literal passphrase=kiali
-```
-
-Of course, in production, you would choose secure passwords, right?!?
 
 ### Istio Deployment
 
 Now, we will configure Istio for Azure AKS:  
 ```console
 curl -sSL https://tinyurl.com/istio-aks-yaml -o istio-aks.yaml
-istioctl manifest apply -f istio-aks.yaml --logtostderr
+istioctl manifest apply -f istio-aks.yaml
 ```
 
 On Windows, you would do this:  
 ```posh
 irm https://tinyurl.com/istio-aks-yaml -OutFile istio-aks.yaml
+istioctl manifest apply -f istio-aks.yaml
 ```
 
 It should not take very long before all the Pods and Services are created (remember to watch the namespace with `watch -n 1 kubectl get all --namespace istio-system`).
