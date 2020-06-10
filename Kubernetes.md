@@ -341,7 +341,6 @@ watch -n 1 kubectl get all
 
 Note: I was not able to generate enough traffic in my test...
 
-
 ## Upgrade
 
 Now that we are successful, we started to get some feedback that our webpage is not really appealing... Time to upgrade!
@@ -446,9 +445,9 @@ Every Kubernetes YAML starts with:
 - a `spec` that tells the **state you desire** for that resource.  
   It is tightly bound to the `kind` of the resource. Its purpose is to describe the **state you desire** the resource to be in. I know, I just repeated myself... So, it must be important...  
 
-  Basically you are not saying, there is a PersistentVolume of 10Gi, but I would like to get a PersistentVolume of 10Gi. You are declaring a desired state that Kubernetes will try to fulfill.
+  Basically we are not saying, there is a PersistentVolume of 10Gi, but I would like to get a PersistentVolume of 10Gi. You are declaring a desired state that Kubernetes will try to fulfill.
 
-  That explains also why you saw before the pods being created, pending, etc as well as all other resources. That is also why it is easy to scale up, you just changed the desired state to another value and you can see the state of the ecosystem changing accordingly.
+  That explains also why we saw before the pods being created, pending, etc as well as all other resources. That is also why it is easy to scale up, you just changed the desired state to another value and you can see the state of the ecosystem changing accordingly.
 
 To know if it worked, you can check:
 
@@ -726,6 +725,8 @@ Here, the main difference resides in `replicas: 2`: we want to run 2 pods upon t
 
 There is also a `env` section to give environment variables to the containers.
 
+As for the `resources` section, let me explain that one a little later...
+
 ## Website Service
 
 As before for the Database, we need to create a `Service` to access the frontend website. This service will be different as it will allow the outside world to use the application. In other words, we need a `LoadBalancer` service...
@@ -830,6 +831,14 @@ For the Autoscaler to work, the pods (via the Deployment) must have a resource s
             limits:
               cpu: 500m
 ```
+
+Now is the time to explain that `resources` section. It is a Good Idea(tm) to specify the resources a container can use to not overload the Kubernetes nodes. Resources are most of the time `cpu`, or `ram`. Future versions of Kubernetes might add more types.
+
+The `limits` key is used to tell the maximum value a resource type can reach and the `requests` key to tell how much of it is needed to run the container. That is used by the Kubernetes scheduler to find an appropriate Kubernetes node.
+
+If the resource type is `cpu`, 1 cpu is equivalent to 1 vCPU/Core for Clouds (like Azure) or 1 hyperthread on bare-metal. the value is expressed in fraction of 1 cpu: 0.5 or 500m is half of 1 cpu.
+
+If the resource type is `ram`, the units will be bytes. You can the K, M, G, etc for powers of 10 (so 100M is 100,000,000 bytes) or the Ki, Mi, Gi, etc for powers of 2 (so 100Mi is 104,857,600 bytes).
 
 To see the hpa in action, we need to flood the website with requests... Here is a container to do so:  
 ```console
