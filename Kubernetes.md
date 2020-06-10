@@ -1491,41 +1491,71 @@ az aks upgrade --resource-group deathstar-jp --name deathstar-k8s --kubernetes-v
 
 Install [Istio](https://istio.io) if needed.
 
-### Knative Deployment
+### CLI Install
+
+Let's install the Knative CLI for us to play with.
+
+On Windows:  
+```posh
+irm https://storage.googleapis.com/knative-nightly/client/latest/kn-windows-amd64.exe -Outfile kn.exe
+```
+
+On macOS:  
+```console
+curl -sSLO https://storage.googleapis.com/knative-nightly/client/latest/kn-darwin-amd64 && \
+install -p kn-darwin-amd64 /usr/local/bin/kn && \
+rm -f kn-darwin-amd64
+```
+
+On Linux:
+```console
+curl -sSLO https://storage.googleapis.com/knative-nightly/client/latest/kn-linux-amd64 && \
+sudo install -p kn-linux-amd64 /usr/local/bin/kn && \
+rm -f kn-linux-amd64
+```
+
+And since, I am lazy... I want my auto-completion:  
+```console
+source <(kn completion zsh)
+```
+
+For bash folks:
+```console
+source <(kn completion bash)
+```
+
+### Knative Installation
 
 First, let's prep some environment variables for the lazy...:  
 ```console
-KN_VERSION=0.14.0
+KN_VERSION=v0.15.0
 KN_PATH=releases/download/$KN_VERSION
 KN_BASE=https://github.com/knative
 ```
+
 On Windows, just prepend each assignment with a `$` sign:
 ```posh
-$KN_VERSION="0.13.0"
+$KN_VERSION="v0.15.0"
 $KN_PATH="releases/download/$KN_VERSION"
 $KN_BASE="https://github.com/knative"
 ```
 
 Then, we need to install Knative's Custom Resource Definitions:  
 ```console
-kubectl apply --filename $KN_BASE/serving/$KN_PATH/serving-crds.yaml
-kubectl apply --selector knative.dev/crd-install=true \
-  --filename $KB_BASE/serving/$KN_PATH/serving.yaml \
-  --filename $KB_BASE/eventing/$KN_PATH/eventing.yaml \
-  --filename $KB_BASE/serving/$KN_PATH/monitoring.yaml
+kubectl apply -f $KN_BASE/serving/$KN_PATH/serving-crds.yaml
 ```
 
 Then we install the core components and the Istio networking layer:  
 ```console
-kubectl apply --filename $KB_BASE/serving/$KN_PATH/serving-core.yaml
-kubectl apply --filename $KB_BASE/serving/$KN_PATH/serving-istio.yaml
-kubectl apply \
-  --filename $KB_BASE/serving/$KN_PATH/serving.yaml \
-  --filename $KB_BASE/eventing/$KN_PATH/eventing.yaml \
-  --filename $KB_BASE/serving/$KN_PATH/monitoring.yaml
+kubectl apply -f $KN_BASE/serving/$KN_PATH/serving-core.yaml
+kubectl apply -f $KN_BASE/net-istio/$KN_PATH/release.yaml
+kubectl apply -f $KN_BASE/serving/$KN_PATH/serving-hpa.yaml
+
+kubectl apply -f $KN_BASE/serving/$KN_PATH/serving.yaml
 ```
 
-We need to configure a proper DNS domain, here we will use the amazing xip.io:  
+We need to configure a proper DNS domain.  
+Since we are on Azure, we will use the amazing [xip.io](http://xip.io) and the Knative people made a Kubernetes `Job` for us :  
 ```console
 INGRESS=$(kubectl get services -n istio-system istio-ingressgateway \
   -o jsonpath='{.status.loadBalancer.ingress[0].ip}' \
@@ -1542,15 +1572,7 @@ data:
 EOM
 ```
 
-And since, I am lazy... I want my auto-completion:  
-```console
-source <(kn completion zsh)
-```
-
-For bash folks:
-```console
-source <(kn completion bash)
-```
+At this point, our Knative is ready and eager to do its job!
 
 ### Application Deployment
 
