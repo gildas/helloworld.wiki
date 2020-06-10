@@ -22,6 +22,19 @@ Then go to: https://azure.microsoft.com/en-us/free and click on "Start free". Ch
 
 Another option is to use a Google Cloud account with credits or with their free offer (https://cloud.google.com/free).
 
+CLI Tools we use here (on top of the Kubernetes oriented tools we install later on):
+- [git](https://git-scm.org)  
+  The infamous Source Control Manager. You can download it from its websilte, or:
+  + On Windows: `choco install git`,
+  + On MacOS: `brew install git`,
+  + On Ubuntu/Debian: `sudo apt install git`,
+  + On RedHat/CentOS: `sudo yum install git`.
+- [openssl](https://openssl.org)  
+  The OpenSSL tools for creating RSA keys, Signing Requests.  
+  To install it:
+  + On Windows: `choco install openssl`,
+  + On MacOS, Ubuntu/Debian. RedHat/CentOS: It is already installed.
+
 ## Azure Cluster Creation
 
 First we need to create a cluster, I will use my Azure Subscription to do that.  
@@ -825,7 +838,11 @@ docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R2000 http://52.156.49.252:8080
 watch -n 1 kubectl get all -l app=northwind,tier=frontend
 ```
 
-On Windows, you would watch 
+On Windows, you would watch the pods like this:
+```posh
+kubectl get pods -l app=northwind,tier=frontend --watch
+```
+Or if you did `Install-Module Watch -Scope CurrentUser`, you can type the same command as in Linux/MacOS.
 
 You should see the number of running pods going up during the blast and later down after (that takes a few minutes).
 
@@ -1655,7 +1672,7 @@ kubectl create role secret-reader \
   --namespace secret-stuff
 ```
 
-Now, let's create a new Kubernetes account for Bob, which starts with getting a certificate (this requires `openssl`):  
+Now, let's create a new Kubernetes account for Bob, which starts with getting a certificate:  
   - Create a new RSA key:  
     ```console
     openssl genrsa -out bob.key 2048
