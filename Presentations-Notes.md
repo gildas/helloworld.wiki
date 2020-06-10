@@ -24,6 +24,9 @@ az configure
 When we are done:  
 ```console
 az group delete --name deathstar-jp --yes --no-wait
+kubectl config delete-context deathstar-jp
+kubectl config delete-cluster deathstar-k8s
+kubectl config unset users.clusterUser_starwars-jp_deathstar-k8s
 ```
 
 Windows 10, tips and tricks:
