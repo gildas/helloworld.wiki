@@ -670,8 +670,10 @@ To initialize the database, we will use almost the same technique we used when w
 
 But this time we will run the docker image inside a pod, called  a pod runner:  
 ```console
-kubectl run import --rm -t --image gildas/mongo-import-northwind -- --host mongodb --verbose
+kubectl run import --rm -it --image gildas/mongo-import-northwind -- --host mongodb --verbose
 ```
+
+Kubectl client version &lt; 1.17 will send a warning about run/generator objects being deprecated.
 
 In case you are not familiar with that notation, pay attention to the `--` that sits by itself. It separates kubectl flags from the flags that are transmitted to the application running in the Pod.
 
