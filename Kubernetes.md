@@ -1576,9 +1576,9 @@ At this point, our Knative is ready and eager to do its job!
 
 ### Application Deployment
 
-Let's deploy the helloworld again, this time the Knative way:  
+Let's deploy the helloworld again, this time the Knative way (and the 2.0.0 as we know it handles Unix signals properly):  
 ```console
-kn service create helloworld --image gildas/go-helloworld:1.0.0
+kn service create helloworld --image gildas/helloworld:2.0.0
 ```
 
 That is all!
@@ -1618,6 +1618,22 @@ kubectl describe configmaps -n knative-serving config-autoscaler
 Remember, previously, we had to create services/LoadBalancers, Deployments, Auto-scalers, etc.
 
 You can look at what Knative created: service, deployment, etc.
+
+### Application Update
+
+This is where Knative shines. We are going to stay simple, but if you go to their website you will see there is a lot more!
+
+You can keep a browser opened on the page we got earlier and have it refresh regularly (I use the [Super Simple Auto Refresh]https://chrome.google.com/webstore/detail/super-simple-auto-refresh/gljclgacfalmnebgmhknodlplmngmfpi) in Chrome).
+
+Or just a curl and a watch on Linux:  
+```console
+watch -n 1 curl $(kn service describe helloworld -o jsonpath='{.status.url}')
+```
+
+Now, let's update our application and see there is no downtime on the service:  
+```console
+kn service update helloworld --image gildas/helloworld:5.0.0
+```
 
 ## Weave Scope
 
