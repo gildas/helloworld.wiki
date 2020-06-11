@@ -1291,12 +1291,37 @@ helm install northwind chart/northwind \
 If you are watching the pods (and you should!), this time you will see they went through an intialization phase and each pod now has 2 containers running: the application and the istio-proxy (sidecar):  
 
 ```console
-kubectl describe pod -n northwind northwind-6cc45c754f-dp622
+kubectl describe pod -n northwind -l tier=frontend
+```
+```yaml
+Name:         northwind-website-5bb7f8b54c-zblmj
+Namespace:    northwind
+Labels:       app.kubernetes.io/instance=northwind
+              app.kubernetes.io/name=northwind
+              istio.io/rev=default
+              pod-template-hash=5bb7f8b54c
+              security.istio.io/tlsMode=istio
+              service.istio.io/canonical-name=northwind
+              service.istio.io/canonical-revision=latest
+              tier=frontend
+Status:       Running
+Init Containers:
+  istio-init:
+Containers:
+  northwind:
+    Image:          gildas/mongo-northwind:0.0.1
+  istio-proxy:
+    Image:         docker.io/istio/proxyv2:1.6.1
 ```
 
 Now, we need to add an Istio Gateway and an Istio Virtual Service:
 ```console
-kubectl apply -f- <<EOF
+git ckeckout istio-v0.1.0
+kubectl apply -f istio/
+```
+
+This is the content of the YAML that gets applied:  
+```yaml
 apiVersion: networking.istio.io/v1alpha3
 kind: Gateway
 metadata:
@@ -1330,7 +1355,6 @@ spec:
     route:
     - destination:
         host: northwind
-EOF
 ```
 
 Let's get the Istio Ingress External IP address:  
@@ -1348,7 +1372,7 @@ curl http://$INGRESS
 Although it looks exactly the same as before, under the hood, it is very different. The HTTP request  
 - hit the first `LoadBalancer` (istio-ingressgateway),
 - got triaged by the Istio Gateway and Virtual Service (ssl, real service to use)
-  This allows for *canary* routing, sending traffic to different versions of the same app (destination rules)
+  This allows for _canary_ routing, sending traffic to different versions of the same app (destination rules)
   And traffic limitation
 - hit the ClusterIP service (helloworld)
 - hit one of the Pods
