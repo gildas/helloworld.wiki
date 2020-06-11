@@ -1261,13 +1261,34 @@ We can see Istio installed itself (`istio-*`) and a few other services like Prom
 
 You can also see (after a few minutes) the Service `istio-gateway` has an external IP address. This is the main entry point of your apps.
 
-
 We can now access the Grafana dashboard (open a separate shell):
 ```console
 istioctl dashboard grafana
 ```
 
 Similarly, you can open the dashboards for `prometheus`, `jaeger`, `kiali`, even the `Envoy` proxies running as sidecars in Pods.
+
+#### Ugh....
+
+Now, something ugly... and I don't have a pretty of doing it, yet.  
+Kiali expects deployed application to carry an `app` and a `version` label in the metadata. Kubernetes recommends to use instead `` and ``.
+Which means most of _modern_ deployments do not display correctly in Kiali. There is a debate, as we speak, about how to solve this...  
+The current workaround is to tell Kiali in its configuration what labels it should expect. But I have not found yet a way to configure Kiali before the istioctl manifest is run.  
+So, bear with me... here is my hack:  
+```console
+kubectl get configmap --namespace istio-system kiali -o yaml > istio-kiali.yaml
+sed -E 's/(\\n")$/\\nistio_labels:\\n  app_label_name: app.kubernetes.io\/name\\n  version_label_name: app.kubernetes.io\/version\1/' istio-kiali.yaml > istio-kiali-patched.yaml
+kubectl apply -f istio-kiali-patched.yaml
+kubectl delete pod -n istio-system -l app=kiali
+```
+
+On Windows:  
+```posh
+kubectl get configmap --namespace istio-system kiali -o yaml > istio-kiali.yaml
+(Get-Content ./istio-kiali.yaml) -replace "\\n`"$", "\nistio_labels:\n  app_label_name: app.kubernetes.io/name\n  version_label_name: app.kubernetes.io/version\n`"" | Set-Content istio-kiali-patched.yaml
+kubectl apply -f istio-kiali-patched.yaml
+kubectl delete pod -n istio-system -l app=kiali
+```
 
 ### Application Deployment
 
