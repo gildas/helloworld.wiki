@@ -1292,52 +1292,51 @@ kubectl delete pod -n istio-system -l app=kiali
 
 ### Application Deployment
 
-Let's deploy our Hello World in an Istio environment.
+Let's deploy our "Hello World" in an Istio environment.
 
 First, we will create a new namespace and let Istio create extra stuff automatically:  
 ```console
-kubectl create namespace northwind
-kubectl label  namespace northwind istio-injection=enabled
+kubectl create namespace helloworld
+kubectl label  namespace helloworld istio-injection=enabled
 ```
 
 And we deploy our amazing Northwind application, just the way we did before, with an old version first:  
 ```console
-cd mongo-northwind
-git checkout chart-v0.1.0
-helm install northwind chart/northwind \
-  --namespace northwind \
-  --set frontend.service.type=ClusterIP
+cd helloworld
+git checkout istio-v0.1.0
+helm install helloworld chart/helloworld --namespace helloworld
 ```
 
 If you are watching the pods (and you should!), this time you will see they went through an intialization phase and each pod now has 2 containers running: the application and the istio-proxy (sidecar):  
 
 ```console
-kubectl describe pod -n northwind -l tier=frontend
+kubectl describe pod -n helloworld -l app=helloworld
 ```
 ```yaml
-Name:         northwind-website-5bb7f8b54c-zblmj
-Namespace:    northwind
-Labels:       app.kubernetes.io/instance=northwind
-              app.kubernetes.io/name=northwind
+Name:         helloworld-website-5bb7f8b54c-zblmj
+Namespace:    helloworld
+Labels:       app.kubernetes.io/instance=helloworld
+              app.kubernetes.io/name=helloworld
               istio.io/rev=default
               pod-template-hash=5bb7f8b54c
               security.istio.io/tlsMode=istio
-              service.istio.io/canonical-name=northwind
+              service.istio.io/canonical-name=helloworld
               service.istio.io/canonical-revision=latest
               tier=frontend
+              app=helloworld
+              version=0.0.1
 Status:       Running
 Init Containers:
   istio-init:
 Containers:
-  northwind:
-    Image:          gildas/mongo-northwind:0.0.1
+  helloworld:
+    Image:          gildas/helloworld:0.0.1
   istio-proxy:
     Image:         docker.io/istio/proxyv2:1.6.1
 ```
 
-Now, we need to add an Istio Gateway and an Istio Virtual Service:
+Now, we need to add an Istio Gateway to receive the Internet traffic from the Istio Ingress Gateway and an Istio Virtual Service to route requests to the application:  
 ```console
-git ckeckout istio-v0.1.0
 kubectl apply -f istio/
 ```
 
@@ -1346,8 +1345,8 @@ This is the content of the YAML that gets applied:
 apiVersion: networking.istio.io/v1alpha3
 kind: Gateway
 metadata:
-  name: northwind-gateway
-  namespace: northwind
+  name: helloworld-gateway
+  namespace: helloworld
 spec:
   selector:
     istio: ingressgateway # use istio default controller
@@ -1362,20 +1361,20 @@ spec:
 apiVersion: networking.istio.io/v1alpha3
 kind: VirtualService
 metadata:
-  name: northwind
-  namespace: northwind
+  name: helloworld
+  namespace: helloworld
 spec:
   hosts:
   - "*"
   gateways:
-  - northwind-gateway
+  - helloworld-gateway
   http:
   - match:
     - uri:
         exact: /
     route:
     - destination:
-        host: northwind
+        host: helloworld
 ```
 
 Let's get the Istio Ingress External IP address:  
@@ -1388,6 +1387,11 @@ INGRESS=$(kubectl get service -n istio-system istio-ingressgateway \
 And get the webpage:
 ```console
 curl http://$INGRESS
+```
+
+Let's look at what happens here:
+```console
+istioctl dashboard kiali
 ```
 
 Although it looks exactly the same as before, under the hood, it is very different. The HTTP request  
@@ -1409,105 +1413,71 @@ docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R200 http://$INGRESS
 
 ### Canary Upgrade
 
-To be able to deploy upgrades simply, Istio must be made aware of the versions that exist currently, this is done in `DestinationRule` objects:  
-```yaml
-apiVersion: networking.istio.io/v1alpha3
-kind: DestinationRule
-metadata:
-  annotations:
-  name: northwind
-  namespace: northwind
-spec:
-  host: northwind
-  subsets:
-  - name: production
-    labels:
-      app.kubernetes.io/instance:  northwind
-      app.kubernetes.io/name:      northwind
-```
-
-The Istio `VirtualService` also needs to be updated correctly to reflect the current version:  
-```yaml
-apiVersion: networking.istio.io/v1alpha3
-kind: VirtualService
-metadata:
-  name: northwind
-  namespace: northwind
-spec:
-  hosts:
-  - "*"
-  gateways:
-  - northwind-gateway
-  http:
-  - match:
-    - uri:
-        exact: /
-    route:
-    - destination:
-        host: northwind
-        subset: production
-        weight: 100
-EOF
-```
-
-If we still have the Helm Chart installed with the `northwind` name, everything should work normally.
-
-Now, let's install a new Helm Chart version (note we change the Helm Release name and we disable the services as we reuse the ones from the first Helm Release):  
+Let's deploy a new Helm Chart version (note we change the Helm Release name and we disable the services as we reuse the ones from the first Helm Release):  
 ```console
-git checkout chart-v0.3.0
-helm install northwind-nextgen chart/northwind \
-  --namespace northwind \
-  --set frontend.service.enabled=false \
-  --set backend.service.enabled=false
+git checkout istio-v0.2.0
+helm install helloworld-next chart/helloworld \
+  --namespace helloworld \
+  --set service.enabled=false
 ```
 
-Now we can define a new subset in the `DestinationRule`:  
+As you can see, we do not reuse the previous Helm Release (helloworld).
+
+But if you query the website, you still get the "old" version... That is because Istio is not aware of the new version and even less that it should send some traffic to it.
+
+Enter the `DestinationRule` that defines what versions are available:  
+```console
+kubectl apply -f istio/01-create-istio-destinationrule.yaml
+```
+
+Here is what it looks like:  
 ```yaml
 apiVersion: networking.istio.io/v1alpha3
 kind: DestinationRule
 metadata:
   annotations:
-  name: northwind
-  namespace: northwind
+  name: helloworld
+  namespace: helloworld
 spec:
-  host: northwind
+  host: helloworld
   subsets:
-  - name: production
+  - name: blue
     labels:
-      app.kubernetes.io/instance:  northwind
-      app.kubernetes.io/name:      northwind
-  - name: nextgen
+      version: 0.1.0
+  - name: green
     labels:
-      app.kubernetes.io/instance:  northwind-nextgen
-      app.kubernetes.io/name:      northwind
+      version: 0.5.1
 ```
 
-And instruct the `VirtualService` to send 50% of the traffic to the green version:
+The Istio `VirtualService` needs to be updated to distribute the traffic between the 2 versions:  
+```console
+kubectl apply -f istio/02-update-istio-virtualservice.yaml
+```
+
 ```yaml
 apiVersion: networking.istio.io/v1alpha3
 kind: VirtualService
 metadata:
-  name: northwind
-  namespace: northwind
+  name: helloworld
+  namespace: helloworld
 spec:
   hosts:
   - "*"
   gateways:
-  - northwind-gateway
+  - helloworld-gateway
   http:
   - match:
     - uri:
         exact: /
     route:
     - destination:
-        host: northwind
-        subset: production
+        subset: blue
+        host:   helloworld
         weight: 50
     - destination:
-        host: northwind-nextgen
         subset: green
+        host:   helloworld-nextgen
         weight: 50
-EOF
 ```
 
 And when we are happy we can send 100% of the traffic to the new *nextgen* deployment.
