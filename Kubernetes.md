@@ -1453,7 +1453,7 @@ spec:
         weight: 50
     - destination:
         subset: green
-        host:   helloworld-nextgen
+        host:   helloworld
         weight: 50
 ```
 
