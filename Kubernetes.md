@@ -1268,28 +1268,6 @@ istioctl dashboard grafana
 
 Similarly, you can open the dashboards for `prometheus`, `jaeger`, `kiali`, even the `Envoy` proxies running as sidecars in Pods.
 
-#### Ugh....
-
-Now, something ugly... and I don't have a pretty of doing it, yet.  
-Kiali expects deployed application to carry an `app` and a `version` label in the metadata. Kubernetes recommends to use instead `` and ``.
-Which means most of _modern_ deployments do not display correctly in Kiali. There is a debate, as we speak, about how to solve this...  
-The current workaround is to tell Kiali in its configuration what labels it should expect. But I have not found yet a way to configure Kiali before the istioctl manifest is run.  
-So, bear with me... here is my hack:  
-```console
-kubectl get configmap --namespace istio-system kiali -o yaml > istio-kiali.yaml
-sed -E 's/(\\n")$/\\nistio_labels:\\n  app_label_name: app.kubernetes.io\/name\\n  version_label_name: app.kubernetes.io\/version\1/' istio-kiali.yaml > istio-kiali-patched.yaml
-kubectl apply -f istio-kiali-patched.yaml
-kubectl delete pod -n istio-system -l app=kiali
-```
-
-On Windows:  
-```posh
-kubectl get configmap --namespace istio-system kiali -o yaml > istio-kiali.yaml
-(Get-Content ./istio-kiali.yaml) -replace "\\n`"$", "\nistio_labels:\n  app_label_name: app.kubernetes.io/name\n  version_label_name: app.kubernetes.io/version\n`"" | Set-Content istio-kiali-patched.yaml
-kubectl apply -f istio-kiali-patched.yaml
-kubectl delete pod -n istio-system -l app=kiali
-```
-
 ### Application Deployment
 
 Let's deploy our "Hello World" in an Istio environment.
@@ -1303,7 +1281,7 @@ kubectl label  namespace helloworld istio-injection=enabled
 And we deploy our amazing Northwind application, just the way we did before, with an old version first:  
 ```console
 cd helloworld
-git checkout istio-v0.1.0
+git checkout istio-1.0.0
 helm install helloworld chart/helloworld --namespace helloworld
 ```
 
@@ -1322,15 +1300,14 @@ Labels:       app.kubernetes.io/instance=helloworld
               security.istio.io/tlsMode=istio
               service.istio.io/canonical-name=helloworld
               service.istio.io/canonical-revision=latest
-              tier=frontend
               app=helloworld
-              version=0.0.1
+              version=2.0.0
 Status:       Running
 Init Containers:
   istio-init:
 Containers:
   helloworld:
-    Image:          gildas/helloworld:0.0.1
+    Image:          gildas/helloworld:2.0.0
   istio-proxy:
     Image:         docker.io/istio/proxyv2:1.6.1
 ```
@@ -1415,7 +1392,7 @@ docker run --rm -t gildas/wrk2 -t10 -c30 -d60 -R200 http://$INGRESS
 
 Let's deploy a new Helm Chart version (note we change the Helm Release name and we disable the services as we reuse the ones from the first Helm Release):  
 ```console
-git checkout istio-v0.2.0
+git checkout istio-2.0.0
 helm install helloworld-next chart/helloworld \
   --namespace helloworld \
   --set service.enabled=false
@@ -1443,10 +1420,10 @@ spec:
   subsets:
   - name: blue
     labels:
-      version: 0.1.0
+      version: 1.0.0
   - name: green
     labels:
-      version: 0.5.1
+      version: 5.0.0
 ```
 
 The Istio `VirtualService` needs to be updated to distribute the traffic between the 2 versions:  
@@ -1484,7 +1461,7 @@ And when we are happy we can send 100% of the traffic to the new *nextgen* deplo
 
 In a more realistic deployment, we would have also separated the services from the first Helm Chart deployment which would have allowed us to remove the old Helm Chart when done.
 
-This is a very simple **Canary** deployment. In real-life, we would go further and have the percentage gradually growing to the *nextgen* version. With some analysis tools to check if customers are happy with the new site, etc.
+This is a very simple **Canary** deployment. In real-life, we would go further and have the percentage gradually growing to the *next* version. With some analysis tools to check if customers are happy with the new site, etc.
 This requires more complex tools, and guess what? the community started to tackle that area as well, meet: [Flagger](https://docs.flagger.app), which is based on Istio and Helm.
 
 Some readings about deployments:  
